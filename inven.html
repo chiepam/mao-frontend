@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inventory Management - MAO CareHub</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="admin.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        .inventory-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+            margin-top: 15px;
+            margin-bottom: 30px;
+        }
+
+        .inventory-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+            border-left: 5px solid #4a90e2;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .inventory-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+        }
+
+        .item-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+        .item-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+        .item-title { font-size: 1.1rem; margin: 0; color: #1a202c; font-weight: 700; line-height: 1.3; }
+        .item-unit { font-size: 0.75rem; color: #718096; font-weight: 600; }
+
+        .item-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 15px;
+            margin-top: auto;
+        }
+        .stock-qty { font-size: 1.5rem; font-weight: 800; color: #2d3748; line-height: 1; }
+        .stock-label { font-size: 0.75rem; color: #718096; font-weight: 600; }
+
+        .status-badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .status-good { background-color: #c6f6d5; color: #22543d; }
+        .status-low { background-color: #feebc8; color: #7b341e; }
+        .status-out { background-color: #fed7d7; color: #822727; }
+
+        .edit-btn {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #4a90e2;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 15px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 5px;
+        }
+        .edit-btn:hover { background: #ebf8ff; border-color: #4a90e2; }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(18, 42, 21, 0.7); 
+            backdrop-filter: blur(4px);
+            z-index: 999999;
+            justify-content: center; 
+            align-items: center; 
+            padding: 20px;
+        }
+        .modal-content {
+            background: white;
+            width: 100%;
+            max-width: 400px;
+            border-radius: 12px;
+            padding: 30px;
+            position: relative;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4a90e2;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <div id="authOverlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #122a15; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; font-family: 'Plus Jakarta Sans', sans-serif;">
+        <div id="authLoadingState" style="text-align: center;">
+            <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 3rem; color: #4a90e2; margin-bottom: 20px;"></i>
+            <h2 style="font-family: 'Outfit'; color: white; margin: 0;">Verifying Access...</h2>
+            <p style="color: #a0aec0; font-size: 0.9rem;">Please wait a moment.</p>
+        </div>
+        
+        <div id="authDeniedMessage" style="display: none; background: #fff5f5; padding: 30px; border-radius: 12px; border: 1px solid #feb2b2; text-align: center; max-width: 400px;">
+            <h2 style="font-family: 'Outfit'; color: #c53030; margin: 0 0 10px 0; font-size: 1.5rem;">
+                <i class="fa-solid fa-lock"></i> Access Denied
+            </h2>
+            <p style="margin: 0; font-size: 0.95rem; color: #742a2a;">
+                You do not have administrator privileges. Redirecting you to the resident portal...
+            </p>
+        </div>
+    </div>
+
+    <div id="mainAppContent" class="admin-body" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden;">        
+        
+        <aside class="admin-sidebar" id="dynamicNavbar">
+            <div class="sidebar-brand">
+                <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+            </div>
+
+            <ul class="admin-nav" id="navLinks">
+                <li><a href="#"><i class="fa-solid fa-circle-notch fa-spin"></i></a></li>
+            </ul>
+
+            <div class="profile-dropdown-container" style="justify-self: end; position: relative; display: flex; align-items: center; gap: 20px;">
+                <div style="position: relative;">
+                    <i class="fa-solid fa-bell notification-icon" onclick="toggleNotifications()" id="notificationBell" style="position: relative; cursor: pointer; font-size: 1.2rem; color: #4a5568;">
+                        <span id="notificationDot" style="display: none; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #e53e3e; border-radius: 50%; border: 1px solid #e2e8f0;"></span>
+                    </i>
+                    <div id="notificationDropdown" style="display: none; position: absolute; top: 40px; right: 0; width: 320px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; z-index: 1000; overflow: hidden;">
+                        <div style="padding: 15px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
+                            <span style="font-weight: 700; font-family: 'Outfit'; color: #1a202c;">Admin Notifications</span>
+                            <span id="markAllReadBtn" onclick="markAllAsRead()" style="font-size: 0.75rem; color: #4a90e2; cursor: pointer; font-weight: 600;">Mark all read</span>
+                        </div>
+                        <div id="notificationList" style="max-height: 300px; overflow-y: auto;">
+                            <div style="padding: 20px; text-align: center; color: #718096; font-size: 0.85rem;">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="toggleProfileDropdown()" style="background: transparent; border: none; display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                    <span id="topbarRole" style="font-weight: 700; color: #1a202c; font-size: 1.1rem;">Staff</span>
+                    <div style="width: 45px; height: 45px; background: #1a202c; color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem;">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                </button>
+                
+                <div id="profileDropdownMenu" style="display: none; position: absolute; top: 60px; right: 0; background: white; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 200px; z-index: 9999; overflow: hidden;">
+                    <a href="#" onclick="switchAccount(event)" style="display: block; padding: 12px 15px; text-decoration: none; color: #4a5568; font-size: 0.9rem; border-bottom: 1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">Switch Account</a>
+                    <a href="index.html" onclick="logout(event)" style="display: block; padding: 12px 15px; text-decoration: none; color: #e53e3e; font-size: 0.9rem; font-weight: 600;" onmouseover="this.style.background='#fff5f5'" onmouseout="this.style.background='white'">Log Out</a>
+                </div>
+            </div>
+        </aside>
+
+        <main class="admin-main" style="overflow-y: auto;">
+            
+            <div class="admin-content">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; flex-wrap: wrap; gap: 15px;">
+                    <h1 style="font-family: 'Outfit'; color: #122a15; font-size: 1.8rem; margin: 0;">Inventory Management</h1>
+                    <button class="btn-refresh" onclick="loadInventory()" style="padding: 10px 20px; border-radius: 8px; background: #4a90e2; color: white; border: none; cursor: pointer; font-weight: 600; display: flex; gap: 8px;">
+                        <i class="fa-solid fa-rotate-right"></i> Refresh Data
+                    </button>
+                </div>
+                
+                <div class="card" style="margin-bottom: 25px; padding: 20px;">
+                    <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                        <div style="flex-grow: 1; position: relative; min-width: 250px;">
+                            <i class="fa-solid fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #a0aec0;"></i>
+                            <input type="text" id="searchInput" onkeyup="renderInventory()" placeholder="Search item name..." style="width: 100%; box-sizing: border-box; padding: 12px 12px 12px 45px; border: 1px solid #e2e8f0; border-radius: 8px; font-family: inherit; font-size: 0.95rem; outline: none;">
+                        </div>
+
+                        <select id="categoryFilter" onchange="renderInventory()" style="padding: 11px 35px 11px 15px; border: 1px solid #e2e8f0; border-radius: 8px; font-family: inherit; font-size: 0.9rem; font-weight: 600; color: #1a202c; background-color: white; cursor: pointer; outline: none; appearance: none; background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23718096%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3e%3cpolyline points=%226 9 12 15 18 9%22%3e%3c/polyline%3e%3c/svg%3e'); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; min-width: 180px;">
+                            <option value="All">All Categories</option>
+                            <option value="Seeds">Seeds</option>
+                            <option value="Seedling">Seedlings</option>
+                            <option value="Fertilizer">Fertilizers</option>
+                            <option value="Pesticide">Pesticides</option>
+                            <option value="Fingerling">Fingerlings</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="inventoryContainer">
+                    <div style="text-align: center; padding: 50px; color: #718096;">
+                        <div class="spinner"></div> Loading inventory data...
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- EDIT STOCK MODAL -->
+    <div id="editStockModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeEditModal()" style="position: absolute; top: 15px; right: 20px; font-size: 24px; font-weight: bold; cursor: pointer; color: #718096;">&times;</span>
+            <h2 style="font-family: 'Outfit'; color: #122a15; margin: 0 0 5px 0; font-size: 1.4rem;">Update Stock</h2>
+            <p id="editItemName" style="font-size: 0.9rem; color: #4a5568; margin-bottom: 20px; font-weight: 600;">Item Name</p>
+            
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; font-size: 0.85rem; font-weight: 600; color: #4a5568; margin-bottom: 5px;">New Stock Quantity</label>
+                <input type="number" id="editStockQty" min="0" style="width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 1rem; outline: none;">
+            </div>
+
+            <div style="background: #f8fafc; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 0.85rem; color: #718096;">
+                <strong>Category:</strong> <span id="editItemCategory"></span><br>
+                <strong>Unit:</strong> <span id="editItemUnit"></span><br>
+                <strong>Min Stock Threshold:</strong> <span id="editItemMin"></span>
+            </div>
+
+            <button id="saveStockBtn" onclick="saveStockUpdate()" style="width: 100%; padding: 12px; background: #38a169; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; font-family: inherit; font-size: 1rem; transition: 0.2s;">
+                Save Changes
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const supabaseClient = supabase.createClient(
+            'https://royhfoitjlwucfaffsny.supabase.co', 
+            'sb_publishable_PFShQDwJJldO64PUd3anOA_wCOuPOyn'
+        );
+
+        let globalInventory = [];
+        let currentEditingItem = null;
+        
+        const categoryIcons = {
+            'Seeds': { icon: 'fa-seedling', color: '#38a169', bg: '#f0fff4' },
+            'Fertilizer': { icon: 'fa-flask', color: '#d69e2e', bg: '#fffff0' },
+            'Pesticide': { icon: 'fa-bug', color: '#e53e3e', bg: '#fff5f5' },
+            'Seedling': { icon: 'fa-tree', color: '#2b6cb0', bg: '#ebf8ff' },
+            'Fingerling': { icon: 'fa-fish', color: '#2b6cb0', bg: '#ebf8ff' },
+            'Other': { icon: 'fa-box', color: '#718096', bg: '#f8fafc' }
+        };
+
+        setTimeout(async function() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            
+            if (!session) {
+                window.location.replace('index.html');
+                return;
+            }
+
+            const { data: userData } = await supabaseClient.from('users').select('role').eq('email', session.user.email).maybeSingle();
+            const role = userData ? userData.role : 'Staff';
+
+            if (role === 'Admin' || role === 'Staff') {
+                document.getElementById('authOverlay').style.display = 'none';
+                document.getElementById('mainAppContent').style.display = 'flex'; 
+            } else {
+                document.getElementById('authLoadingState').style.display = 'none';
+                document.getElementById('authDeniedMessage').style.display = 'block';
+                setTimeout(() => { window.location.replace('home.html'); }, 2000);
+            }
+        }, 500); 
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadInventory();
+            setupNavbar();
+        });
+
+        async function setupNavbar() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) return;
+
+            const { data: userData } = await supabaseClient.from('users').select('role').eq('email', session.user.email).maybeSingle();
+            const role = userData ? userData.role : 'Staff'; 
+
+            const nav = document.getElementById('navLinks');
+            const topbarRole = document.getElementById('topbarRole');
+
+            topbarRole.innerText = role === 'Admin' ? 'Admin' : 'Staff';
+
+            if (role === 'Admin') {
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_support.html') ? 'active' : ''}">
+                        <a href="admin_support.html"><i class="fa-solid fa-headset"></i><span>Tickets</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_logs.html') ? 'active' : ''}">
+                        <a href="admin_logs.html"><i class="fa-solid fa-list-ul"></i><span>Logs</span></a>
+                    </li>
+                `;
+            } else {
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_requests.html') ? 'active' : ''}">
+                        <a href="admin_requests.html"><i class="fa-solid fa-clipboard-list"></i><span>Requests</span></a>
+                    </li>
+                `;
+            }
+        }
+
+        window.switchAccount = async function(event) {
+            if (event) event.preventDefault();
+            if (!confirm("Are you sure you want to switch accounts? You will be logged out.")) return;
+
+            const { error } = await supabaseClient.auth.signOut();
+            if (error) {
+                alert("Error switching accounts: " + error.message);
+            } else {
+                localStorage.clear(); 
+                sessionStorage.clear();
+                window.location.href = 'index.html';
+            }
+        };
+
+        window.toggleProfileDropdown = function() {
+            const dropdown = document.getElementById('profileDropdownMenu');
+            dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+        }
+
+        document.addEventListener('click', function(event) {
+            const dropdown = document.getElementById('profileDropdownMenu');
+            const button = event.target.closest('button');
+            if (!button && dropdown && dropdown.style.display === 'block') {
+                dropdown.style.display = 'none';
+            }
+        });
+
+        async function loadInventory() {
+            const container = document.getElementById('inventoryContainer');
+            container.innerHTML = '<div style="text-align: center; padding: 50px; color: #718096;"><div class="spinner"></div> Loading inventory data...</div>';
+
+            const { data, error } = await supabaseClient
+                .from('agricultural_inventory')
+                .select('*')
+                .order('item_name', { ascending: true });
+
+            if (error) {
+                console.error(error);
+                container.innerHTML = '<div style="text-align: center; padding: 50px; color: #e53e3e;">Error loading inventory data.</div>';
+                return;
+            }
+
+            globalInventory = data || [];
+            renderInventory();
+        }
+
+        function renderInventory() {
+            const container = document.getElementById('inventoryContainer');
+            const searchQuery = document.getElementById('searchInput').value.toLowerCase();
+            const categoryFilter = document.getElementById('categoryFilter').value;
+
+            if (globalInventory.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 50px; color: #718096;">No items found in the inventory.</div>';
+                return;
+            }
+
+            const filteredItems = globalInventory.filter(item => {
+                const matchesSearch = item.item_name.toLowerCase().includes(searchQuery);
+                const matchesCategory = categoryFilter === 'All' || item.category === categoryFilter;
+                return matchesSearch && matchesCategory;
+            });
+
+            if (filteredItems.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 50px; color: #718096;">No items match your search or filter.</div>';
+                return;
+            }
+
+            const groupedItems = {};
+            filteredItems.forEach(item => {
+                if (!groupedItems[item.category]) groupedItems[item.category] = [];
+                groupedItems[item.category].push(item);
+            });
+
+            container.innerHTML = '';
+
+            for (const [category, items] of Object.entries(groupedItems)) {
+                const style = categoryIcons[category] || categoryIcons['Other'];
+
+                const header = document.createElement('h3');
+                header.style.cssText = `font-size: 1.2rem; color: #122a15; margin-top: 20px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px; font-family: 'Outfit'; font-weight: 700;`;
+                header.innerHTML = `<i class="fa-solid ${style.icon}" style="color: ${style.color};"></i> ${category}`;
+                container.appendChild(header);
+
+                const grid = document.createElement('div');
+                grid.className = 'inventory-grid';
+
+                items.forEach(item => {
+                    let statusBadge = '';
+                    let stock = item.stock_quantity || 0;
+                    let minStock = item.minimum_stock || 10;
+
+                    if (stock <= 0) {
+                        statusBadge = '<span class="status-badge status-out"><i class="fa-solid fa-circle-xmark"></i> Out of Stock</span>';
+                    } else if (stock < (minStock * 2)) {
+                        statusBadge = '<span class="status-badge status-low"><i class="fa-solid fa-triangle-exclamation"></i> Low Stock</span>';
+                    } else {
+                        statusBadge = '<span class="status-badge status-good"><i class="fa-solid fa-box"></i> In Stock</span>';
+                    }
+
+                    const card = document.createElement('div');
+                    card.className = 'inventory-card';
+                    card.style.borderLeftColor = style.color;
+                    
+                    // We store the whole item object in a global variable when they click edit
+                    card.innerHTML = `
+                        <div class="item-header">
+                            <div class="item-icon" style="background: ${style.bg}; color: ${style.color};">
+                                <i class="fa-solid ${style.icon}"></i>
+                            </div>
+                            <div>
+                                <h3 class="item-title">${item.item_name}</h3>
+                                <span class="item-unit">Unit: ${item.unit || 'pcs'}</span>
+                            </div>
+                        </div>
+
+                        <div class="item-stats">
+                            <div>
+                                <div class="stock-qty">${stock}</div>
+                                <div class="stock-label">Remaining</div>
+                            </div>
+                            <div style="text-align: right;">
+                                ${statusBadge}
+                                <div class="stock-label" style="margin-top: 5px;">Min. limit: ${minStock}</div>
+                            </div>
+                        </div>
+
+                        <button class="edit-btn" onclick='openEditModal(${JSON.stringify(item)})'>
+                            <i class="fa-solid fa-pen"></i> Update Stock
+                        </button>
+                    `;
+                    grid.appendChild(card);
+                });
+
+                container.appendChild(grid);
+            }
+        }
+
+        // --- EDIT MODAL LOGIC ---
+        function openEditModal(item) {
+            currentEditingItem = item;
+            document.getElementById('editItemName').innerText = item.item_name;
+            document.getElementById('editStockQty').value = item.stock_quantity || 0;
+            document.getElementById('editItemCategory').innerText = item.category;
+            document.getElementById('editItemUnit').innerText = item.unit || 'pcs';
+            document.getElementById('editItemMin').innerText = item.minimum_stock || 10;
+
+            document.getElementById('editStockModal').style.display = 'flex';
+            document.getElementById('editStockQty').focus();
+        }
+
+        function closeEditModal() {
+            document.getElementById('editStockModal').style.display = 'none';
+            currentEditingItem = null;
+        }
+
+        async function saveStockUpdate() {
+            if (!currentEditingItem) return;
+
+            const newQty = parseInt(document.getElementById('editStockQty').value, 10);
+            const btn = document.getElementById('saveStockBtn');
+
+            if (isNaN(newQty) || newQty < 0) {
+                alert("Please enter a valid positive number.");
+                return;
+            }
+
+            btn.innerText = "Saving...";
+            btn.disabled = true;
+
+            // We now use the EXACT column name from your screenshot: agricultural_item_id
+            const { error } = await supabaseClient
+                .from('agricultural_inventory')
+                .update({ stock_quantity: newQty })
+                .eq('agricultural_item_id', currentEditingItem.agricultural_item_id);
+
+            btn.innerText = "Save Changes";
+            btn.disabled = false;
+
+            if (error) {
+                alert("Error saving to database: " + error.message);
+                console.error(error);
+            } else {
+                closeEditModal();
+                await loadInventory(); 
+            }
+        }
+
+        // Close modal if clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('editStockModal');
+            if (event.target == modal) {
+                closeEditModal();
+            }
+        }
+    </script>
+</body>
+</html>

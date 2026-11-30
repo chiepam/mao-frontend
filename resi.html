@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Residents - MAO CareHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="admin.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #4a90e2;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 8px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .pagination-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid #e2e8f0;
+        }
+        .page-info { font-size: 0.9rem; color: #718096; font-weight: 500; }
+        .page-buttons { display: flex; gap: 10px; }
+        .page-btn {
+            padding: 8px 16px;
+            border: 1px solid #cbd5e1;
+            background: white;
+            color: #4a5568;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: 0.2s;
+        }
+        .page-btn:hover:not(:disabled) { background: #f8fafc; border-color: #4a90e2; color: #4a90e2; }
+        .page-btn:disabled { opacity: 0.5; cursor: not-allowed; background: #f8fafc; }
+
+        /* --- THE ABSOLUTE FINAL FIX --- */
+        /* 1. Make sure the modal sits on top of EVERYTHING (including the navbar) */
+        #detailsModal {
+            z-index: 999999 !important; 
+            align-items: flex-start !important; 
+            padding-top: 5vh !important; 
+            padding-bottom: 5vh !important;
+        }
+
+        /* 2. Force the navbar to sit underneath the modal */
+        .admin-sidebar {
+            z-index: 100 !important;
+        }
+
+        /* 3. Give the modal a set height and remove all weird margins */
+        #detailsModal .modal-content {
+            margin: 0 !important;
+            max-height: 90vh !important;
+            display: flex !important;
+            flex-direction: column !important;
+            padding: 0 !important; 
+            overflow: hidden !important; 
+        }
+
+        /* 4. Header stays pinned */
+        .modal-header-sticky {
+            padding: 20px 25px;
+            border-bottom: 1px solid #e2e8f0;
+            background: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0; 
+            border-top-left-radius: 12px;
+            border-top-right-radius: 12px;
+        }
+
+        /* 5. Body scrolls */
+        .modal-scroll-body {
+            overflow-y: auto !important;
+            padding: 25px;
+            flex-grow: 1;
+        }
+    </style>
+</head>
+<body class="admin-body">
+
+    <aside class="admin-sidebar">
+        <div class="sidebar-brand">
+            <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+        </div>
+
+        <ul class="admin-nav" id="dynamicNav">
+            <li><a href="#"><i class="fa-solid fa-circle-notch fa-spin"></i></a></li>
+        </ul>
+
+        <div class="profile-dropdown-container" style="justify-self: end; position: relative;">
+            <button onclick="toggleProfileDropdown()" style="background: transparent; border: none; display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                <span id="topbarRole" style="font-weight: 700; color: #1a202c; font-size: 1.1rem;">Staff</span>
+                <div style="width: 45px; height: 45px; background: #1a202c; color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem;">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+            </button>
+            
+            <div id="profileDropdownMenu" style="display: none; position: absolute; top: 60px; right: 0; background: white; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 200px; z-index: 9999; overflow: hidden;">
+                <a href="#" style="display: block; padding: 12px 15px; text-decoration: none; color: #4a5568; font-size: 0.9rem; border-bottom: 1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">Switch Account</a>
+                <a href="index.html" onclick="logout(event)" style="display: block; padding: 12px 15px; text-decoration: none; color: #e53e3e; font-size: 0.9rem; font-weight: 600;" onmouseover="this.style.background='#fff5f5'" onmouseout="this.style.background='white'">Log Out</a>
+            </div>
+        </div>
+    </aside>
+
+    <main class="admin-main">
+        
+        <header class="admin-topbar">
+            <h1>Residents Directory</h1>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <span style="font-weight: 700; color: #718096;">Total: <span id="totalResidentCount">0</span></span>
+            </div>
+        </header>
+
+        <div class="admin-content">
+            
+            <div class="card" style="margin-bottom: 25px;">
+                <div style="display: flex; flex-wrap: nowrap; gap: 15px; align-items: center; width: 100%;">
+                    
+                    <div style="position: relative; flex-grow: 1; width: 100%;">
+                        <i class="fa-solid fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #a0aec0;"></i>
+                        <input 
+                            type="text" 
+                            id="searchInput" 
+                            placeholder="Search by name, email, or address..." 
+                            oninput="debounceSearch()"
+                            style="width: 100%; box-sizing: border-box; padding: 12px 12px 12px 45px; border: 1px solid #e2e8f0; border-radius: 8px; font-family: inherit; font-size: 0.95rem; outline: none;"
+                        >
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+                        <label style="font-size: 0.85rem; font-weight: 700; color: #718096; white-space: nowrap;">SORT BY:</label>
+                        <select id="residentSortSelect" onchange="resetPaginationAndLoad()" style="padding: 11px 30px 11px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-family: inherit; font-size: 0.9rem; font-weight: 600; color: #1a202c; background-color: white; cursor: pointer; outline: none; appearance: none; background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22 stroke=%22%23718096%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22%3e%3cpolyline points=%226 9 12 15 18 9%22%3e%3c/polyline%3e%3c/svg%3e'); background-repeat: no-repeat; background-position: right 8px center; background-size: 14px; min-width: 140px;">
+                            <option value="newest">Newest First</option>
+                            <option value="oldest">Oldest First</option>
+                            <option value="name">Name (A-Z)</option>
+                        </select>
+                    </div>
+
+                    <button class="btn-refresh" onclick="resetPaginationAndLoad()" style="flex-shrink: 0; white-space: nowrap; padding: 12px 20px; border-radius: 8px; background: #4a90e2; color: white; border: none; cursor: pointer; font-weight: 600; font-family: inherit; font-size: 0.95rem;">
+                        <i class="fa-solid fa-rotate-right"></i> Refresh
+                    </button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Registered Residents</h3>
+                </div>
+                
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Contact</th>
+                                <th>Address</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="residentsTableBody">
+                            <tr>
+                                <td colspan="6" style="text-align: center; padding: 30px;">
+                                    <div class="spinner"></div> Loading residents from database...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="pagination-container">
+                    <div class="page-info" id="pageInfo">Showing 0 - 0 of 0</div>
+                    <div class="page-buttons">
+                        <button id="prevBtn" class="page-btn" onclick="changePage(-1)" disabled>
+                            <i class="fa-solid fa-chevron-left"></i> Prev
+                        </button>
+                        <button id="nextBtn" class="page-btn" onclick="changePage(1)" disabled>
+                            Next <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <div id="detailsModal" class="modal">
+        <div class="modal-content">
+            
+            <div class="modal-header-sticky">
+                <h2 style="font-family: 'Outfit'; color: #122a15; margin: 0; font-size: 1.5rem;">Resident Details</h2>
+                <span class="close-btn" onclick="closeDetailsModal()" style="font-size: 32px; font-weight: bold; cursor: pointer; color: #718096; line-height: 1; transition: 0.2s;" onmouseover="this.style.color='#e53e3e'" onmouseout="this.style.color='#718096'">&times;</span>
+            </div>
+
+            <div class="modal-scroll-body">
+                <div style="background: #f8fafc; padding: 20px; border-radius: 10px; margin-bottom: 20px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div>
+                            <div style="font-size: 0.8rem; color: #718096; font-weight: 600;">Full Name</div>
+                            <div id="modalName" style="font-weight: 700; color: #1a202c;">-</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 0.8rem; color: #718096; font-weight: 600;">Email Address</div>
+                            <div id="modalEmail" style="font-weight: 700; color: #1a202c;">-</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 0.8rem; color: #718096; font-weight: 600;">Contact Number</div>
+                            <div id="modalContact" style="font-weight: 700; color: #1a202c;">-</div>
+                        </div>
+                        <div>
+                            <div style="font-size: 0.8rem; color: #718096; font-weight: 600;">Address</div>
+                            <div id="modalAddress" style="font-weight: 700; color: #1a202c;">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="verificationSection" style="margin-bottom: 20px;"></div>
+
+                <h3 style="font-size: 1.1rem; color: #122a15; margin-bottom: 15px;"><i class="fa-solid fa-paw" style="color: #4a90e2;"></i> Registered Pets</h3>
+                
+                <div id="modalPetsList" style="display: flex; flex-direction: column; gap: 10px;"></div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const supabaseClient = supabase.createClient(
+            'https://royhfoitjlwucfaffsny.supabase.co', 
+            'sb_publishable_PFShQDwJJldO64PUd3anOA_wCOuPOyn'
+        );
+
+        let searchTimeout = null;
+        let currentPage = 0;
+        const itemsPerPage = 50;
+        let totalFilteredCount = 0;
+
+        window.addEventListener('load', async () => {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.href = 'index.html'; return; }
+
+            const { data: userData } = await supabaseClient.from('users').select('role, full_name').eq('email', session.user.email).maybeSingle();
+            const role = userData ? userData.role : 'Staff'; 
+            const nav = document.getElementById('dynamicNav');
+            const topbarRole = document.getElementById('topbarRole');
+
+            topbarRole.innerText = role === 'Admin' ? 'Admin' : 'Staff';
+
+            if (role === 'Admin') {
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_support.html') ? 'active' : ''}">
+                        <a href="admin_support.html"><i class="fa-solid fa-headset"></i><span>Tickets</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_logs.html') ? 'active' : ''}">
+                        <a href="admin_logs.html"><i class="fa-solid fa-list-ul"></i><span>Logs</span></a>
+                    </li>
+                `;
+            } else {
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_requests.html') ? 'active' : ''}">
+                        <a href="admin_requests.html"><i class="fa-solid fa-clipboard-list"></i><span>Requests</span></a>
+                    </li>
+                `;
+            }
+            
+            document.addEventListener('click', function(event) {
+                const dropdown = document.getElementById('profileDropdownMenu');
+                const button = event.target.closest('button');
+                if (!button && dropdown.style.display === 'block') {
+                    dropdown.style.display = 'none';
+                }
+            });
+
+            resetPaginationAndLoad();
+        });
+
+        window.toggleProfileDropdown = function() {
+            const dropdown = document.getElementById('profileDropdownMenu');
+            dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+        };
+
+        async function fetchTotalCount() {
+            const { count } = await supabaseClient
+                .from('users')
+                .select('*', { count: 'exact', head: true })
+                .eq('role', 'Resident');
+            
+            if (count !== null) {
+                document.getElementById('totalResidentCount').innerText = count;
+            }
+        }
+
+        function debounceSearch() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                resetPaginationAndLoad();
+            }, 500);
+        }
+
+        function resetPaginationAndLoad() {
+            currentPage = 0;
+            loadResidents();
+        }
+
+        function changePage(direction) {
+            currentPage += direction;
+            loadResidents();
+        }
+
+        async function loadResidents() {
+            const tbody = document.getElementById('residentsTableBody');
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px;"><div class="spinner"></div> Loading residents...</td></tr>';
+
+            const searchQuery = document.getElementById('searchInput').value.trim();
+            const sortValue = document.getElementById('residentSortSelect').value;
+
+            let query = supabaseClient
+                .from('users')
+                .select('user_id, full_name, email, contact_number, address, verification_status, created_at', { count: 'exact' })
+                .eq('role', 'Resident');
+
+            if (searchQuery !== '') {
+                query = query.or(`full_name.ilike.%${searchQuery}%,email.ilike.%${searchQuery}%,address.ilike.%${searchQuery}%`);
+            }
+
+            if (sortValue === 'newest') {
+                query = query.order('created_at', { ascending: false });
+            } else if (sortValue === 'oldest') {
+                query = query.order('created_at', { ascending: true });
+            } else if (sortValue === 'name') {
+                query = query.order('full_name', { ascending: true });
+            }
+
+            const from = currentPage * itemsPerPage;
+            const to = from + itemsPerPage - 1;
+            query = query.range(from, to);
+
+            const { data, error, count } = await query;
+
+            if (error) {
+                console.error(error);
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px; color: red;">Error loading data. Please check console.</td></tr>';
+                return;
+            }
+
+            totalFilteredCount = count || 0;
+            updatePaginationUI();
+            renderTable(data || []);
+
+            if (currentPage === 0 && searchQuery === '') {
+                fetchTotalCount();
+            }
+        }
+
+        function updatePaginationUI() {
+            const from = totalFilteredCount === 0 ? 0 : (currentPage * itemsPerPage) + 1;
+            const to = Math.min((currentPage + 1) * itemsPerPage, totalFilteredCount);
+            
+            document.getElementById('pageInfo').innerText = `Showing ${from} - ${to} of ${totalFilteredCount}`;
+            
+            const prevBtn = document.getElementById('prevBtn');
+            const nextBtn = document.getElementById('nextBtn');
+            
+            prevBtn.disabled = currentPage === 0;
+            nextBtn.disabled = to >= totalFilteredCount;
+        }
+
+        function renderTable(residents) {
+            const tbody = document.getElementById('residentsTableBody');
+            tbody.innerHTML = '';
+
+            if (residents.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 30px;">No residents found.</td></tr>';
+                return;
+            }
+
+            residents.forEach(res => {
+                const status = res.verification_status || 'Pending';
+                let statusBadge = '';
+                
+                if (status === 'Verified') {
+                    statusBadge = `<span style="background: #c6f6d5; color: #22543d; padding: 4px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem;">Verified</span>`;
+                } else {
+                    statusBadge = `<span style="background: #feebc8; color: #7b341e; padding: 4px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem;">Pending</span>`;
+                }
+
+                let dateStr = 'N/A';
+                if (res.created_at) {
+                    dateStr = new Date(res.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-weight: 600; color: #1a202c;">
+                        ${res.full_name || 'N/A'}
+                        <div style="font-size: 0.7rem; color: #a0aec0; font-weight: normal;">Joined: ${dateStr}</div>
+                    </td>
+                    <td>${res.email || 'N/A'}</td>
+                    <td>${res.contact_number || 'N/A'}</td>
+                    <td style="font-size: 0.85rem;">${res.address || 'N/A'}</td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        <button onclick="viewResidentDetails('${res.user_id}')" style="background: #ebf8ff; color: #2b6cb0; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.8rem;">
+                            <i class="fa-solid fa-eye"></i> View
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function viewResidentDetails(userId) {
+            document.getElementById('modalName').innerText = 'Loading...';
+            document.getElementById('modalEmail').innerText = '...';
+            document.getElementById('modalContact').innerText = '...';
+            document.getElementById('modalAddress').innerText = '...';
+            document.getElementById('verificationSection').innerHTML = '';
+            document.getElementById('modalPetsList').innerHTML = '<div class="spinner"></div> Loading pets...';
+            
+            document.getElementById('detailsModal').style.display = 'flex'; 
+
+            const { data: resident, error } = await supabaseClient
+                .from('users')
+                .select('*')
+                .eq('user_id', userId)
+                .maybeSingle();
+
+            if (error || !resident) {
+                alert("Could not load resident details.");
+                closeDetailsModal();
+                return;
+            }
+
+            document.getElementById('modalName').innerText = resident.full_name || 'N/A';
+            document.getElementById('modalEmail').innerText = resident.email || 'N/A';
+            document.getElementById('modalContact').innerText = resident.contact_number || 'N/A';
+            document.getElementById('modalAddress').innerText = resident.address || 'N/A';
+
+            const verificationSection = document.getElementById('verificationSection');
+            const status = resident.verification_status || 'Pending';
+            
+            if (status === 'Verified') {
+                verificationSection.innerHTML = `
+                    <div style="background: #f0fff4; border: 1px solid #c6f6d5; padding: 15px; border-radius: 8px; text-align: center;">
+                        <h4 style="color: #2f855a; margin: 0 0 5px 0;"><i class="fa-solid fa-check-circle"></i> Verified Resident</h4>
+                        <p style="font-size: 0.85rem; color: #276749; margin: 0;">This resident's proof of residency has been approved.</p>
+                    </div>
+                `;
+            } else {
+                let docHtml = '';
+                if (resident.residency_document) {
+                    docHtml = `
+                        <div style="margin-top: 15px; text-align: center;">
+                            <p style="font-size: 0.85rem; color: #718096; margin-bottom: 5px;">Uploaded Proof of Residency:</p>
+                            <img src="${resident.residency_document}" style="max-width: 100%; max-height: 200px; border-radius: 8px; border: 1px solid #e2e8f0; object-fit: contain;">
+                        </div>
+                    `;
+                } else {
+                    docHtml = `<p style="font-size: 0.85rem; color: #e53e3e; margin-top: 10px;">No document was uploaded during registration.</p>`;
+                }
+
+                verificationSection.innerHTML = `
+                    <div style="background: #fffbeb; border: 1px solid #fefcbf; padding: 15px; border-radius: 8px;">
+                        <h4 style="color: #b7791f; margin: 0 0 5px 0;"><i class="fa-solid fa-clock"></i> Pending Verification</h4>
+                        <p style="font-size: 0.85rem; color: #975a16; margin: 0 0 10px 0;">Please review the document to verify this resident.</p>
+                        
+                        ${docHtml}
+
+                        <button onclick="openApproveModal('${resident.email}')" style="margin-top: 15px; width: 100%; padding: 10px; background: #38a169; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 700; transition: 0.2s;" onmouseover="this.style.background='#2f855a'" onmouseout="this.style.background='#38a169'">
+                            <i class="fa-solid fa-check"></i> Approve Residency
+                        </button>
+                    </div>
+                `;
+            }
+
+            const petsList = document.getElementById('modalPetsList');
+            const { data: pets } = await supabaseClient
+                .from('pets')
+                .select('*')
+                .eq('user_id', userId);
+
+            petsList.innerHTML = '';
+
+            if (!pets || pets.length === 0) {
+                petsList.innerHTML = '<div style="color: #718096; font-style: italic; padding: 10px; background: #f8fafc; border-radius: 8px;">No pets registered.</div>';
+            } else {
+                pets.forEach(pet => {
+                    let imageHtml = '';
+                    if (pet.image_url) {
+                        imageHtml = `<img src="${pet.image_url}" style="width: 50px; height: 50px; border-radius: 50%; object-fit: cover; border: 2px solid #4a90e2; flex-shrink: 0;">`;
+                    } else {
+                        let icon = 'fa-dog';
+                        if (pet.species === 'Cat') icon = 'fa-cat';
+                        if (pet.species === 'Bird') icon = 'fa-dove';
+                        imageHtml = `<div style="width: 50px; height: 50px; border-radius: 50%; background: #e2e8f0; display: flex; justify-content: center; align-items: center; color: #718096; font-size: 1.2rem; flex-shrink: 0;"><i class="fa-solid ${icon}"></i></div>`;
+                    }
+
+                    const petItem = document.createElement('div');
+                    petItem.style.cssText = 'display: flex; align-items: center; gap: 15px; padding: 12px; background: #f8fafc; border-radius: 8px; border-left: 3px solid #4a90e2; margin-bottom: 10px;';
+                    petItem.innerHTML = `
+                        ${imageHtml}
+                        <div style="flex: 1;">
+                            <div style="font-weight: 700; color: #1a202c;">${pet.pet_name}</div>
+                            <div style="font-size: 0.8rem; color: #718096;">${pet.species} | ${pet.breed} | ${pet.age} y/o</div>
+                        </div>
+                        <div style="font-weight: 700; color: #4a90e2; text-align: right; flex-shrink: 0;">
+                            ${pet.weight} kg
+                        </div>
+                    `;
+                    petsList.appendChild(petItem);
+                });
+            }
+        }
+
+        function openApproveModal(email) {
+            const overlay = document.createElement('div');
+            overlay.id = 'approveModalOverlay';
+            overlay.style.cssText = `
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(18, 42, 21, 0.7); z-index: 99999; display: flex;
+                justify-content: center; align-items: center; backdrop-filter: blur(4px);
+            `;
+            
+            overlay.innerHTML = `
+                <div style="background: white; padding: 30px; border-radius: 12px; max-width: 400px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2);">
+                    <div style="width: 60px; height: 60px; background: #f0fff4; color: #38a169; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 2rem; margin: 0 auto 15px auto;">
+                        <i class="fa-solid fa-user-check"></i>
+                    </div>
+                    <h2 style="font-family: 'Outfit'; color: #122a15; margin: 0 0 10px 0; font-size: 1.5rem;">Approve Resident?</h2>
+                    <p style="color: #718096; font-size: 0.9rem; margin-bottom: 25px; line-height: 1.5;">Are you sure you want to verify this resident's account? They will be able to log in and access all portal services.</p>
+                    
+                    <div style="display: flex; gap: 10px;">
+                        <button onclick="document.getElementById('approveModalOverlay').remove()" style="flex: 1; padding: 12px; background: white; color: #4a5568; border: 1px solid #cbd5e1; border-radius: 8px; cursor: pointer; font-weight: 600; font-family: inherit; transition: 0.2s;">Cancel</button>
+                        <button id="confirmApproveBtn" style="flex: 1; padding: 12px; background: #38a169; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-family: inherit; transition: 0.2s;">
+                            Yes, Approve
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            document.getElementById('confirmApproveBtn').onclick = async () => {
+                const btn = document.getElementById('confirmApproveBtn');
+                btn.innerText = "Approving...";
+                btn.disabled = true;
+
+                const { error } = await supabaseClient
+                    .from('users')
+                    .update({ verification_status: 'Verified' })
+                    .eq('email', email);
+
+                if (error) {
+                    alert("Error approving resident: " + error.message);
+                    document.getElementById('approveModalOverlay').remove();
+                } else {
+                    document.getElementById('approveModalOverlay').remove();
+                    closeDetailsModal();
+                    
+                    if (typeof showToast === 'function') {
+                        showToast("Resident verified successfully!", "success");
+                    } else {
+                        alert("Resident verified successfully!");
+                    }
+                    
+                    loadResidents(); 
+                }
+            };
+        }
+
+        function closeDetailsModal() {
+            document.getElementById('detailsModal').style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            const modal = document.getElementById('detailsModal');
+            if (event.target == modal) {
+                closeDetailsModal();
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAO CareHub - Welcome</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="mao.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        body.landing-body {
+            background: linear-gradient(
+                rgba(0, 0, 0, 0.25), 
+                rgba(0, 0, 0, 0.55)
+            ), url('Municipal.png');
+            
+            background-size: cover; 
+            background-position: center center; 
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            
+            min-height: 100vh;
+            overflow-x: hidden;
+            
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+        }
+
+        .landing-nav {
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        .hero {
+            position: relative;
+            z-index: 2;
+            padding: 40px; 
+            max-width: 900px;
+            margin: auto; 
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hero h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 4.2rem;
+            font-weight: 800;
+            color: white;
+            line-height: 1.15;
+            margin-bottom: 25px;
+            letter-spacing: -1px;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.9), 0 2px 4px rgba(0,0,0,0.9);
+        }
+
+        .hero h1 span.accent {
+            color: white; 
+            -webkit-text-fill-color: white; 
+            text-shadow: 
+                -2px -2px 0 #000,  
+                 2px -2px 0 #000,
+                -2px  2px 0 #000,
+                 2px  2px 0 #000,
+                 0 4px 15px rgba(0,0,0,1);
+        }
+
+        .hero p {
+            font-size: 1.25rem;
+            color: rgba(255, 255, 255, 1);
+            line-height: 1.6;
+            max-width: 700px;
+            margin: 0 auto 45px auto;
+            text-shadow: 0 2px 10px rgba(0,0,0,1), 0 1px 3px rgba(0,0,0,0.9);
+            font-weight: 600; 
+        }
+
+        .hero-cta {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+            width: 100%;
+        }
+
+        .hero-cta-btn {
+            padding: 15px 35px;
+            border-radius: 50px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-weight: 700;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .hero-cta-primary {
+            background: white;
+            color: var(--primary-dark);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        }
+        .hero-cta-primary:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .hero-cta-secondary {
+            background: rgba(10, 41, 17, 0.7); 
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+        }
+        .hero-cta-secondary:hover {
+            background: rgba(10, 41, 17, 0.9);
+            border-color: white;
+            transform: translateY(-3px);
+        }
+
+        .landing-nav {
+            background: rgba(10, 41, 17, 0.7) !important;
+            backdrop-filter: blur(15px);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px 40px;
+        }
+
+        .custom-select-container { position: relative; width: 100%; }
+        .custom-select-input {
+            width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; font-family: inherit; outline: none; cursor: pointer; background: white;
+        }
+        .custom-select-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0; background: white; border: 1px solid var(--border-color); border-radius: 10px;
+            max-height: 200px; overflow-y: auto; z-index: 1000; display: none; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-top: 5px;
+        }
+        .custom-select-dropdown.show { display: block; }
+        .custom-select-option {
+            padding: 10px 15px; cursor: pointer; font-size: 0.9rem; color: var(--text-dark);
+            border-bottom: 1px solid #f0f0f0; transition: 0.2s;
+        }
+        .custom-select-option:last-child { border-bottom: none; }
+        .custom-select-option:hover { background: #ebf8ff; color: var(--primary-accent); }
+        .custom-select-option.no-results { color: #a0aec0; font-style: italic; cursor: default; }
+        .modal-content { max-height: 90vh; overflow-y: auto; }
+    </style>
+</head>
+<body class="landing-body">
+
+    <nav class="landing-nav">
+        <div class="logo-container">
+            <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+            <span class="brand-name">MAO CareHub</span>
+        </div>
+    </nav>
+
+    <section class="hero">
+        <h1>Caring for Every Paw,<br><span class="accent">Nurturing Every Harvest.</span></h1>
+        <p>Welcome to the Municipal Agriculture Office's official portal for pet welfare and agricultural support in Mabini, Batangas.</p>
+        
+        <div class="hero-cta">
+            <button class="hero-cta-btn hero-cta-primary" onclick="openAuthModal('register')">
+                <i class="fa-solid fa-user-plus"></i> Create an Account
+            </button>
+            <button class="hero-cta-btn hero-cta-secondary" onclick="openAuthModal('login')">
+                <i class="fa-solid fa-right-to-bracket"></i> Sign In
+            </button>
+        </div>
+    </section>
+
+    <!-- LOGIN / REGISTER MODAL -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content" style="max-width: 450px;">
+            <span class="close-btn" onclick="document.getElementById('loginModal').style.display='none'">&times;</span>
+            
+            <div class="auth-tabs">
+                <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Log In</button>
+                <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Register</button>
+            </div>
+
+            <!-- LOG IN FORM -->
+            <form id="loginForm" onsubmit="processLogin(event)" style="display: block;">
+                <div class="input-group">
+                    <label>Email Address</label>
+                    <input type="email" id="loginEmail" placeholder="juan@email.com" required>
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" placeholder="••••••••" required>
+                </div>
+                <button type="submit" class="btn-submit" formnovalidate>Sign In</button>
+                
+                <p style="text-align: center; margin-top: 15px; font-size: 0.85rem; color: var(--text-muted);">
+                    Don't have an account? <a href="#" onclick="switchAuthTab('register'); return false;" style="color: var(--primary-accent); font-weight: bold; text-decoration: none;">Register here</a>
+                </p>
+
+                <!-- NEW: Submit Ticket Button for Guests -->
+                <div style="margin-top: 20px; border-top: 1px solid var(--border-color); padding-top: 20px; text-align: center;">
+                    <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px;">Having trouble logging in?</p>
+                    <button type="button" onclick="openGuestTicketModal()" style="background: #ebf8ff; color: var(--primary-accent); border: 1px solid var(--primary-accent); padding: 10px 15px; border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;">
+                        <i class="fa-solid fa-headset"></i> Contact Technical Support
+                    </button>
+                </div>
+            </form>
+
+            <!-- REGISTER FORM -->
+            <form id="registerForm" onsubmit="processRegister(event)" style="display: none;">
+                <div class="input-group">
+                    <label>Full Name</label>
+                    <input type="text" id="regName" placeholder="Juan Dela Cruz" required>
+                </div>
+                <div class="input-group">
+                    <label>Contact Number</label>
+                    <input type="tel" id="regContact" placeholder="09123456789" required>
+                </div>
+                
+                <div class="input-group">
+                    <label>Barangay (Mabini, Batangas)</label>
+                    <div class="custom-select-container" id="barangayContainer">
+                        <input type="text" id="regAddress" class="custom-select-input" placeholder="Click to select Barangay...">
+                        <div class="custom-select-dropdown" id="barangayDropdown"></div>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Proof of Residency (Barangay Certificate / Valid ID)</label>
+                    <div class="file-input-wrapper" style="margin-top: 5px;">
+                        <span class="file-input-btn" id="residencyDocLabel">📄 Click to Upload Proof</span>
+                        <input type="file" id="regResidencyDoc" accept="image/*" onchange="previewResidencyDoc(event)">
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Email Address</label>
+                    <input type="email" id="regEmail" placeholder="juan@email.com" required>
+                </div>
+                <div class="input-group">
+                    <label>Password</label>
+                    <input type="password" id="regPass" placeholder="Create a password" required>
+                    <span style="font-size: 0.75rem; color: var(--text-muted); margin-top: 5px; display: block;">
+                        Must be at least 8 characters, include 1 uppercase letter, and 1 number.
+                    </span>
+                </div>
+                <div class="input-group">
+                    <label>Confirm Password</label>
+                    <input type="password" id="regConfirmPass" placeholder="Re-type password" required>
+                </div>
+                <button type="submit" class="btn-submit">Create Account</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- NEW: GUEST SUPPORT TICKET MODAL -->
+    <div id="guestTicketModal" class="modal">
+        <div class="modal-content" style="max-width: 500px;">
+            <span class="close-btn" onclick="document.getElementById('guestTicketModal').style.display='none'">&times;</span>
+            <h2 style="font-family: 'Outfit'; color: var(--primary-dark); margin-bottom: 5px;"><i class="fa-solid fa-headset" style="color: var(--primary-accent);"></i> Contact Support</h2>
+            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px;">Please describe your issue. Our team will review it and assist you.</p>
+            
+            <div class="input-group">
+            <label>Email Address or Phone Number</label>
+            <input type="text" id="guestEmail" placeholder="e.g. juan@email.com or 09123456789" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; outline: none;">
+            </div>
+
+            <div class="input-group">
+                <label>Concern Category</label>
+                <select id="guestCategory" class="custom-select-input">
+                    <option value="Forgot Password">Forgot Password</option>
+                    <option value="Account Access">Account Access Problem</option>
+                    <option value="System Error">System Error / Bug</option>
+                    <option value="Other">Other Concerns</option>
+                </select>
+            </div>
+
+            <div class="input-group">
+                <label>Subject / Title</label>
+                <input type="text" id="guestSubject" placeholder="Brief summary of the issue..." style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; outline: none;">
+            </div>
+
+            <div class="input-group">
+                <label>Detailed Description</label>
+                <textarea id="guestDescription" rows="4" placeholder="Please describe what happened..." style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; font-family: inherit; resize: vertical;"></textarea>
+            </div>
+
+            <button type="button" class="btn-submit" onclick="submitGuestTicket()" style="margin-top: 10px;">Submit Ticket</button>
+        </div>
+    </div>
+
+    <script src="mao.js"></script>
+    
+    <!-- Barangay Dropdown Logic & Document Preview -->
+    <script>
+        const mabiniBarangays = [
+            "Anilao East", "Anilao Proper", "Bagalangit", "Bulacan", "Calamias", 
+            "Estrella", "Gasang", "Laurel", "Ligaya", "Mainaga", 
+            "Mainit", "Majuben", "Malimatoc I", "Malimatoc II", "Nag-Iba", 
+            "Pilahan", "Poblacion", "Pulang Lupa", "Pulong Anahao", "Pulong Balibaguhan", 
+            "Pulong Niogan", "Saguing", "Sampaguita", "San Francisco", "San Jose", 
+            "San Juan", "San Teodoro", "Santa Ana", "Santa Mesa", "Santo Niño", 
+            "Santo Tomas", "Solo", "Talaga East", "Talaga Proper"
+        ];
+
+        const barangayInput = document.getElementById('regAddress');
+        const dropdown = document.getElementById('barangayDropdown');
+
+        function renderOptions(filterText = "") {
+            dropdown.innerHTML = '';
+            const filtered = mabiniBarangays.filter(b => b.toLowerCase().includes(filterText.toLowerCase()));
+
+            if (filtered.length === 0) {
+                dropdown.innerHTML = '<div class="custom-select-option no-results">No barangay found</div>';
+                return;
+            }
+
+            filtered.forEach(barangay => {
+                const option = document.createElement('div');
+                option.className = 'custom-select-option';
+                option.innerText = `Brgy. ${barangay}`;
+                option.onclick = () => {
+                    barangayInput.value = `Brgy. ${barangay}, Mabini, Batangas`;
+                    dropdown.classList.remove('show');
+                };
+                dropdown.appendChild(option);
+            });
+        }
+
+        barangayInput.addEventListener('focus', () => {
+            if (!barangayInput.value.includes('Mabini')) {
+                barangayInput.value = ""; 
+            }
+            renderOptions();
+            dropdown.classList.add('show');
+        });
+
+        barangayInput.addEventListener('input', (e) => {
+            renderOptions(e.target.value);
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('barangayContainer').contains(e.target)) {
+                dropdown.classList.remove('show');
+            }
+        });
+
+        let residencyDocBase64 = "";
+
+        window.previewResidencyDoc = function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                document.getElementById('residencyDocLabel').innerHTML = `✅ ${file.name}`;
+                document.getElementById('residencyDocLabel').style.borderColor = "var(--primary-accent)";
+                document.getElementById('residencyDocLabel').style.color = "var(--primary-accent)";
+                document.getElementById('residencyDocLabel').style.background = "#ebf8ff";
+
+                const reader = new FileReader();
+                reader.onload = function(e) { 
+                    residencyDocBase64 = e.target.result; 
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        window.openAuthModal = function(tab) {
+            document.getElementById('loginModal').style.display = 'flex';
+            switchAuthTab(tab);
+        }
+
+        // --- NEW GUEST TICKET LOGIC ---
+        window.openGuestTicketModal = function() {
+            document.getElementById('guestTicketModal').style.display = 'flex';
+            // Hide the login modal so they don't overlap
+            document.getElementById('loginModal').style.display = 'none';
+        }
+
+        window.submitGuestTicket = async function() {
+            const email = document.getElementById('guestEmail').value.trim();
+            const category = document.getElementById('guestCategory').value;
+            const subject = document.getElementById('guestSubject').value.trim();
+            const description = document.getElementById('guestDescription').value.trim();
+
+            if (!email || !subject || !description) {
+                showToast("Please fill in your Email, Subject, and Description.", "error");
+                return;
+            }
+
+            // Generate reference number
+            const refNumber = 'TCK-' + Math.floor(10000 + Math.random() * 90000);
+
+            // Insert into the support_tickets table. user_id is NULL because they are a guest.
+            const { error } = await supabaseClient.from('support_tickets').insert([{
+                user_id: null,
+                reference_number: refNumber,
+                category: category,
+                subject: subject,
+                description: description,
+                status: 'Open',
+                guest_email: email // We save the email in a new column or the description
+            }]);
+
+            if (error) {
+                // If 'guest_email' column doesn't exist, fallback to putting it in the description
+                const { error: fallbackError } = await supabaseClient.from('support_tickets').insert([{
+                    user_id: null,
+                    reference_number: refNumber,
+                    category: category,
+                    subject: `[GUEST: ${email}] ${subject}`,
+                    description: description,
+                    status: 'Open'
+                }]);
+
+                if (fallbackError) {
+                    showToast("Error submitting ticket: " + fallbackError.message, "error");
+                    return;
+                }
+            }
+
+            showToast(`Ticket Submitted! Ref No: ${refNumber}. Our team will contact you via email.`, "success");
+            
+            // Clear the form and close modal
+            document.getElementById('guestEmail').value = '';
+            document.getElementById('guestSubject').value = '';
+            document.getElementById('guestDescription').value = '';
+            document.getElementById('guestTicketModal').style.display = 'none';
+        }
+
+    </script>
+    <!-- FLOATING AI CHAT WIDGET -->
+<style>
+    .chat-widget-btn {
+        position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px;
+        background: var(--primary-accent, #4a90e2); color: white; border-radius: 50%;
+        display: flex; justify-content: center; align-items: center; font-size: 1.8rem;
+        cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 9998;
+        transition: transform 0.2s;
+    }
+    .chat-widget-btn:hover { transform: scale(1.05); }
+    
+    .chat-widget-window {
+        position: fixed; bottom: 100px; right: 30px; width: 350px; height: 500px;
+        background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        display: none; flex-direction: column; overflow: hidden; z-index: 9999;
+        border: 1px solid #e2e8f0;
+    }
+    .chat-widget-window.active { display: flex; }
+    .chat-widget-header {
+        background: var(--primary-dark, #122a15); color: white; padding: 15px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-widget-header h4 { margin: 0; font-family: 'Outfit', sans-serif; font-size: 1rem; }
+    .chat-widget-header i.close-widget { cursor: pointer; color: #a0aec0; }
+    
+    .chat-widget-body {
+        flex: 1; padding: 15px; overflow-y: auto; background: #f8fafc;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-widget-msg { padding: 10px 14px; border-radius: 12px; font-size: 0.85rem; max-width: 85%; line-height: 1.4; }
+    .chat-widget-msg.user { align-self: flex-end; background: var(--primary-accent, #4a90e2); color: white; border-bottom-right-radius: 2px; }
+    .chat-widget-msg.bot { align-self: flex-start; background: white; color: #1a202c; border: 1px solid #e2e8f0; border-bottom-left-radius: 2px; }
+    
+    .chat-widget-input {
+        padding: 10px; background: white; border-top: 1px solid #e2e8f0; display: flex; gap: 8px;
+    }
+    .chat-widget-input input {
+        flex: 1; padding: 10px; border: 1px solid #e2e8f0; border-radius: 20px; outline: none; font-family: inherit; font-size: 0.85rem;
+    }
+    .chat-widget-input button {
+        background: var(--primary-accent, #4a90e2); color: white; border: none; width: 38px; height: 38px;
+        border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    }
+</style>
+
+<div class="chat-widget-btn" onclick="toggleChatWidget()">
+    <i class="fa-solid fa-robot"></i>
+</div>
+
+<div class="chat-widget-window" id="chatWidgetWindow">
+    <div class="chat-widget-header">
+        <h4><i class="fa-solid fa-robot"></i> AI Assistant</h4>
+        <i class="fa-solid fa-xmark close-widget" onclick="toggleChatWidget()"></i>
+    </div>
+    <div class="chat-widget-body" id="chatWidgetBody">
+        <div class="chat-widget-msg bot">Hello! How can I help you with your pets or agricultural needs today?</div>
+    </div>
+    <div class="chat-widget-input">
+        <input type="text" id="chatWidgetInput" placeholder="Type a message..." onkeypress="handleWidgetEnter(event)">
+        <button onclick="sendWidgetMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+    window.toggleChatWidget = function() {
+        document.getElementById('chatWidgetWindow').classList.toggle('active');
+    }
+
+    window.handleWidgetEnter = function(e) {
+        if (e.key === 'Enter') sendWidgetMessage();
+    }
+
+    window.sendWidgetMessage = async function() {
+        const input = document.getElementById('chatWidgetInput');
+        const text = input.value.trim();
+        if (text === '') return;
+
+        const body = document.getElementById('chatWidgetBody');
+
+        // User message
+        const userMsg = document.createElement('div');
+        userMsg.className = 'chat-widget-msg user';
+        userMsg.innerText = text;
+        body.appendChild(userMsg);
+        input.value = '';
+        body.scrollTop = body.scrollHeight;
+
+        // Typing indicator
+        const typingMsg = document.createElement('div');
+        typingMsg.className = 'chat-widget-msg bot';
+        typingMsg.innerHTML = '<i class="fa-solid fa-ellipsis fa-fade"></i> Thinking...';
+        body.appendChild(typingMsg);
+        body.scrollTop = body.scrollHeight;
+
+        try {
+            const response = await fetch('http://localhost:3000/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            const data = await response.json();
+            
+            body.removeChild(typingMsg);
+            const botMsg = document.createElement('div');
+            botMsg.className = 'chat-widget-msg bot';
+            botMsg.innerHTML = (data.reply || "Sorry, I couldn't understand that.").replace(/\n/g, '<br>');
+            body.appendChild(botMsg);
+            body.scrollTop = body.scrollHeight;
+        } catch (error) {
+            body.removeChild(typingMsg);
+            const errMsg = document.createElement('div');
+            errMsg.className = 'chat-widget-msg bot';
+            errMsg.style.color = '#e53e3e';
+            errMsg.innerText = "Error: Could not connect to the AI service.";
+            body.appendChild(errMsg);
+            body.scrollTop = body.scrollHeight;
+        }
+    }
+</script>
+</body>
+</html>

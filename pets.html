@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Pets - MAO CareHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="mao.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+            </div>
+            <ul class="nav-links">
+                <li><a href="home.html"><i class="fa-solid fa-house"></i> Home</a></li>
+                <li class="active"><a href="pets.html"><i class="fa-solid fa-paw"></i> Pets</a></li>
+                <li><a href="seeds.html"><i class="fa-solid fa-seedling"></i> Supplies</a></li>
+                <li><a href="requests.html"><i class="fa-solid fa-clipboard-list"></i> Services</a></li>
+                <li><a href="profile.html"><i class="fa-solid fa-user"></i> Profile</a></li>
+                <li><a href="support.html"><i class="fa-solid fa-headset"></i> Support</a></li>
+            </ul>
+            <a href="index.html" class="logout-btn" onclick="logout()">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+            </a>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- Topbar -->
+            <header class="topbar">
+                <div class="tabs" id="petTabs"></div>
+                
+                <div class="topbar-right">
+                    <div style="position: relative;">
+                        <i class="fa-solid fa-bell notification-icon" onclick="toggleNotifications()" id="notificationBell" style="position: relative; cursor: pointer;">
+                            <span id="notificationDot" style="display: none; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #e53e3e; border-radius: 50%; border: 1px solid white;"></span>
+                        </i>
+                        
+                        <div id="notificationDropdown" style="display: none; position: absolute; top: 40px; right: 0; width: 320px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid var(--border-color); z-index: 1000; overflow: hidden;">
+                            <div style="padding: 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
+                                <span style="font-weight: 700; font-family: 'Outfit'; color: var(--text-dark);">Notifications</span>
+                                <span id="markAllReadBtn" onclick="markAllAsRead()" style="font-size: 0.75rem; color: var(--primary-accent); cursor: pointer; font-weight: 600;">Mark all read</span>
+                            </div>
+                            <div id="notificationList" style="max-height: 300px; overflow-y: auto;">
+                                <div style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">Loading...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <a href="profile.html" class="user-profile-link">
+                        <span id="display-username">Loading...</span>
+                        <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
+                    </a>
+                    <button class="btn-add-pet" onclick="document.getElementById('addPetModal').style.display = 'flex'">+ ADD PET</button>
+                </div>
+            </header>
+
+            <!-- VACCINATION REMINDER BANNER -->
+            <div id="vaxReminderBanner" style="display: none; background: #fffbeb; border: 1px solid #f6ad55; border-left: 5px solid #dd6b20; padding: 15px 20px; border-radius: 8px; margin-bottom: 25px; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <i class="fa-solid fa-triangle-exclamation" style="font-size: 1.5rem; color: #dd6b20;"></i>
+                    <div>
+                        <h4 style="margin: 0; color: #7b341e; font-size: 1rem;">Upcoming Vaccination Reminder</h4>
+                        <p style="margin: 5px 0 0 0; color: #9c4221; font-size: 0.85rem;" id="vaxReminderText">Your pet's vaccination is due soon.</p>
+                    </div>
+                </div>
+                <a href="requests.html" style="background: #dd6b20; color: white; text-decoration: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; font-size: 0.85rem; white-space: nowrap;">
+                    Schedule Now
+                </a>
+            </div>
+
+            <!-- Dashboard Grid -->
+            <div class="dashboard-grid" style="grid-template-columns: 1fr 1fr; align-items: start;">
+                
+                <!-- LEFT COLUMN -->
+                <div>
+                    <div class="card pet-profile-card" style="position: relative;">
+                        <button class="btn-remove-pet" onclick="removePet()" title="Remove Pet" style="display: none;">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+
+                        <div id="activePetPhoto" class="pet-avatar"><i class="fa-solid fa-paw"></i></div>
+                        
+                        <div class="pet-info-compact">
+                            <h2 class="pet-name" id="activePetName">Add Pet</h2>
+                            <div class="pet-details-group">
+                                <span class="pet-details-text" id="activePetSpeciesSex"><i class="fa-solid fa-paw"></i> -</span>
+                                <span class="pet-details-text" id="activePetBreedAge"><i class="fa-solid fa-dna"></i> -</span>
+                                <span class="pet-id" id="activePetId">Reg ID: -</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Weight Card -->
+                    <div class="card" style="margin-top: 25px; text-align: center; padding: 30px 25px;">
+                        <div class="card-header" style="justify-content: center; margin-bottom: 10px;">
+                            <h3 class="card-title">Current Weight</h3>
+                        </div>
+                        <div style="font-size: 2.5rem; font-weight: 800; color: var(--primary-accent);" id="activePetWeightDisplay">
+                            0 <span style="font-size: 1.5rem; color: var(--text-muted); font-weight: 600;">kg</span>
+                        </div>
+                        <button class="icon-btn" style="margin-top: 15px; width: auto; padding: 8px 20px; border-radius: 20px;" onclick="openWeightModal()">
+                            <i class="fa-solid fa-plus"></i> Update
+                        </button>
+                    </div>
+
+                    <!-- Emergency Contact Card -->
+                    <div class="card emergency-card" style="margin-top: 25px;">
+                        <div class="card-header">
+                            <h3 class="card-title" style="color: #c53030;"><i class="fa-solid fa-truck-medical"></i> Emergency Contacts</h3>
+                        </div>
+                        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 15px;">
+                            If your pet is experiencing a severe emergency, contact these hotlines immediately.
+                        </p>
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <div class="list-text-main">MAO Vet Hotline</div>
+                            <div class="emergency-number">(043) 980-1111</div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; align-items: center;">
+                            <div class="list-text-main">National Rabies Hotline</div>
+                            <div class="emergency-number">0917-123-4567</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT COLUMN -->
+                <div>
+                    <!-- Vaccination Status Card -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Vaccination Status</h3>
+                            <i class="fa-solid fa-syringe" style="color: var(--primary-accent);"></i>
+                        </div>
+                        
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 15px; margin-bottom: 15px;">
+                            <div>
+                                <div class="list-text-sub">Current Status</div>
+                                <div id="activePetVaxStatus" class="status-badge" style="background-color: #e2e8f0; color: #718096;">No Pet Selected</div>
+                            </div>
+                            <div style="text-align: right;">
+                                <div class="list-text-sub">Last Vaccination Date</div>
+                                <div class="list-text-main" id="activePetVaxDate">-</div>
+                            </div>
+                        </div>
+
+                        <button class="btn-submit" style="background: var(--blue-soft); color: var(--primary-dark); margin-top: 10px;" onclick="window.location.href='requests.html'">
+                            <i class="fa-solid fa-calendar-plus"></i> Request Vaccination Schedule
+                        </button>
+
+                        <!-- NEW BUTTON: View Vaccination History -->
+                        <button class="btn-submit" style="background: white; border: 1px solid var(--border-color); color: var(--text-dark); margin-top: 10px;" onclick="openHistoryModal()">
+                            <i class="fa-solid fa-clock-rotate-left"></i> View Vaccination History
+                        </button>
+                    </div>
+
+                    <!-- Upcoming & Due Card -->
+                    <div class="card" style="margin-top: 25px;">
+                        <div class="card-header">
+                            <h3 class="card-title">Upcoming &amp; Due</h3>
+                            <i class="fa-solid fa-calendar-check" style="color: var(--primary-accent);"></i>
+                        </div>
+                        <div id="upcomingCardBody">
+                            <div style="text-align: center; padding: 20px; color: var(--text-muted); font-size: 0.85rem;">Loading...</div>
+                        </div>
+                    </div>
+
+                    <!-- Pet Health Information & Tips Card -->
+                    <div class="card" style="margin-top: 25px;">
+                        <div class="card-header">
+                            <h3 class="card-title">Pet Health Information & Tips</h3>
+                        </div>
+                        
+                        <ul class="health-info-list">
+                            <li>
+                                <i class="fa-solid fa-bowl-food"></i>
+                                <div>
+                                    <div class="list-text-main">Basic Pet Care Reminders</div>
+                                    <p>Provide clean, fresh water daily. Feed a balanced diet appropriate for their age, breed, and size.</p>
+                                </div>
+                            </li>
+                            <li>
+                                <i class="fa-solid fa-syringe"></i>
+                                <div>
+                                    <div class="list-text-main">Vaccination Reminders</div>
+                                    <p>Adult pets need booster shots annually. Always keep a record of their vaccination cards.</p>
+                                </div>
+                            </li>
+                            <li>
+                                <i class="fa-solid fa-heart-pulse"></i>
+                                <div>
+                                    <div class="list-text-main">Responsible Ownership</div>
+                                    <p>Always use a leash in public, clean up after your pet, and schedule regular check-ups.</p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- ADD PET MODAL -->
+    <div id="addPetModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="document.getElementById('addPetModal').style.display = 'none'">&times;</span>
+            <h2>Register New Pet</h2>
+            
+            <div class="form-row">
+                <div class="form-col">
+                    <label>Pet Photo</label>
+                    <div class="file-input-wrapper">
+                        <span class="file-input-btn" id="fileLabel">📷 Click to Upload</span>
+                        <input type="file" id="petPhoto" accept="image/*" onchange="previewImage(event)">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-col">
+                    <label>Pet Name</label>
+                    <input type="text" id="petName" placeholder="e.g. Marlie">
+                </div>
+                <div class="form-col">
+                    <label>Species</label>
+                    <select id="petSpecies">
+                        <option value="Dog">Dog</option>
+                        <option value="Cat">Cat</option>
+                        <option value="Bird">Bird</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-col">
+                    <label>Sex</label>
+                    <select id="petSex">
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+                <div class="form-col">
+                    <label>Breed</label>
+                    <input type="text" id="petBreed" placeholder="e.g. Corgi">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-col">
+                    <label>Age</label>
+                    <input type="text" id="petAge" placeholder="e.g. 1 year">
+                </div>
+                <div class="form-col">
+                    <label>Weight (kg)</label>
+                    <input type="number" id="petWeight" placeholder="e.g. 12">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-col">
+                    <label>Vaccination Status</label>
+                    <select id="petVaccineStatus">
+                        <option value="Fully Vaccinated">Fully Vaccinated</option>
+                        <option value="Not Yet Vaccinated">Not Yet Vaccinated</option>
+                    </select>
+                </div>
+                <div class="form-col">
+                    <label>Last Vaccination Date</label>
+                    <input type="date" id="petVaccineDate">
+                </div>
+            </div>
+
+            <button class="btn-submit" onclick="savePetToDB()">Save Pet Record</button>
+        </div>
+    </div>
+
+    <!-- UPDATE WEIGHT MODAL -->
+    <div id="updateWeightModal" class="modal">
+        <div class="modal-content" style="max-width: 350px;">
+            <span class="close-btn" onclick="document.getElementById('updateWeightModal').style.display = 'none'">&times;</span>
+            <h2>Update Weight</h2>
+            
+            <div class="form-row">
+                <div class="form-col">
+                    <label>New Weight (kg)</label>
+                    <input type="number" id="newWeightInput" placeholder="e.g. 15.5" step="0.1">
+                </div>
+            </div>
+
+            <button class="btn-submit" onclick="saveNewWeightToDB()">Save Weight</button>
+        </div>
+    </div>
+
+    <!-- DELETE CONFIRMATION MODAL -->
+    <div id="deleteModal" class="modal">
+        <div class="modal-content" style="max-width: 400px; text-align: center;">
+            <span class="close-btn" onclick="document.getElementById('deleteModal').style.display = 'none'">&times;</span>
+            <div style="font-size: 3rem; color: #e53e3e; margin-bottom: 15px;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h2 style="font-size: 1.5rem; margin-bottom: 10px;">Are you sure?</h2>
+            <p style="color: var(--text-muted); margin-bottom: 25px;">
+                Do you really want to remove <strong id="deletePetName">this pet</strong>? This action cannot be undone.
+            </p>
+            
+            <div style="display: flex; gap: 15px;">
+                <button class="btn-submit" style="background: white; color: var(--text-dark); border: 1px solid var(--border-color);" onclick="document.getElementById('deleteModal').style.display = 'none'">Cancel</button>
+                <button class="btn-submit" style="background: #e53e3e;" onclick="confirmDelete()">Yes, Remove</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- VACCINATION HISTORY MODAL -->
+    <div id="historyModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close-btn" onclick="document.getElementById('historyModal').style.display = 'none'">&times;</span>
+            <h2 style="font-family: 'Outfit'; color: var(--primary-dark); margin-bottom: 20px;">
+                <i class="fa-solid fa-syringe" style="color: var(--primary-accent);"></i> Vaccination History
+            </h2>
+            
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--border-color);">
+                            <th style="padding: 10px; color: var(--text-muted); font-size: 0.85rem;">Service</th>
+                            <th style="padding: 10px; color: var(--text-muted); font-size: 0.85rem;">Date Given</th>
+                            <th style="padding: 10px; color: var(--text-muted); font-size: 0.85rem;">Next Due Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody">
+                        <tr><td colspan="3" style="text-align: center; padding: 20px;">Loading history...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load mao.js for shared functions -->
+    <script src="mao.js"></script>
+
+    <!-- PETS PAGE SCRIPT -->
+    <script>
+        let currentUserId = null;
+        let pets = [];
+        let activePetId = null;
+        let tempImageSrc = null;
+
+        // --- 1. INITIALIZE PAGE ---
+        window.addEventListener('load', async () => {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.href = 'index.html'; return; }
+
+            currentUserId = session.user.id;
+
+            const { data: profile } = await supabaseClient
+                .from('users').select('full_name').eq('email', session.user.email).maybeSingle();
+            if (profile) document.getElementById('display-username').innerText = profile.full_name;
+
+            loadPets();
+
+            // Auto-refresh pets every 10 seconds to check for Admin approvals
+            setInterval(() => {
+                if (currentUserId) {
+                    loadPets();
+                }
+            }, 10000); 
+        });
+
+        // --- 2. LOAD PETS ---
+        async function loadPets() {
+            const { data } = await supabaseClient.from('pets').select('*').eq('user_id', currentUserId).order('created_at', { ascending: true });
+            
+            if (data) {
+                pets = data.map(p => ({
+                    id: p.pet_id, name: p.pet_name, species: p.species, sex: p.sex,
+                    breed: p.breed, age: p.age, weight: p.weight,
+                    vaxStatus: p.vax_status, 
+                    vaxDate: p.vax_date, 
+                    nextVaxDate: p.next_vaccination_date, // Added the new date
+                    image: p.image_url
+                }));
+            }
+
+            if (pets.length > 0 && !activePetId) activePetId = pets[0].id;
+            renderTabs();
+            renderActivePet();
+        }
+
+        // --- 3. RENDER TABS ---
+        function renderTabs() {
+            const container = document.getElementById('petTabs');
+            container.innerHTML = '';
+            if (pets.length === 0) {
+                container.innerHTML = '<span style="color: var(--text-muted); font-style: italic;">No pets registered.</span>';
+                return;
+            }
+            pets.forEach(pet => {
+                const span = document.createElement('span');
+                span.innerText = pet.name;
+                if (pet.id === activePetId) span.classList.add('active');
+                span.onclick = () => { activePetId = pet.id; renderTabs(); renderActivePet(); };
+                container.appendChild(span);
+            });
+        }
+
+        // --- 4. RENDER ACTIVE PET ---
+        function renderActivePet() {
+            const pet = pets.find(p => p.id === activePetId);
+            const removeBtn = document.querySelector('.btn-remove-pet');
+            
+            if (!pet) {
+                document.getElementById('activePetName').innerText = "Add Pet";
+                document.getElementById('activePetSpeciesSex').innerHTML = "<i class='fa-solid fa-paw'></i> -";
+                document.getElementById('activePetBreedAge').innerHTML = "<i class='fa-solid fa-dna'></i> -";
+                document.getElementById('activePetId').innerText = "Reg ID: -";
+                document.getElementById('activePetWeightDisplay').innerHTML = `0 <span style="font-size: 1.5rem; color: var(--text-muted); font-weight: 600;">kg</span>`;
+                
+                const vaxBadge = document.getElementById('activePetVaxStatus');
+                vaxBadge.innerText = "No Pet Selected";
+                vaxBadge.className = 'status-badge'; 
+                vaxBadge.style.backgroundColor = '#e2e8f0';
+                vaxBadge.style.color = '#718096';
+                document.getElementById('activePetVaxDate').innerText = "N/A";
+                
+                const avatarDiv = document.getElementById('activePetPhoto');
+                avatarDiv.innerHTML = `<i class="fa-solid fa-paw"></i>`;
+                avatarDiv.style.backgroundColor = '#e2e8f0'; 
+                avatarDiv.style.color = '#a0aec0';
+                avatarDiv.style.border = '3px solid white';
+                
+                if (removeBtn) removeBtn.style.display = 'none';
+                renderUpcomingCard();
+                return;
+            }
+
+            if (removeBtn) removeBtn.style.display = 'block';
+
+            let iconClass = 'fa-dog';
+            if (pet.species === 'Cat') iconClass = 'fa-cat';
+            if (pet.species === 'Bird') iconClass = 'fa-dove';
+
+            document.getElementById('activePetName').innerHTML = `${pet.name} <i class="fa-solid ${iconClass}" style="font-size: 1rem; color: var(--primary-accent);"></i>`;
+            document.getElementById('activePetSpeciesSex').innerHTML = `<i class="fa-solid fa-${pet.sex === 'Female' ? 'venus' : 'mars'}"></i> ${pet.species} (${pet.sex})`;
+            document.getElementById('activePetBreedAge').innerHTML = `<i class="fa-solid fa-dna"></i> ${pet.breed} | ${pet.age} old`;
+            document.getElementById('activePetId').innerText = `Reg ID: MAO-2024-${pet.id}`;
+            document.getElementById('activePetWeightDisplay').innerHTML = `${pet.weight} <span style="font-size: 1.5rem; color: var(--text-muted); font-weight: 600;">kg</span>`;
+
+            const vaxStatusEl = document.getElementById('activePetVaxStatus');
+            vaxStatusEl.innerText = pet.vaxStatus;
+            vaxStatusEl.style.backgroundColor = ''; 
+            vaxStatusEl.style.color = '';
+            
+            if (pet.vaxStatus === 'Fully Vaccinated') vaxStatusEl.className = 'status-badge status-green';
+            else if (pet.vaxStatus === 'Partially Vaccinated') vaxStatusEl.className = 'status-badge status-orange';
+            else vaxStatusEl.className = 'status-badge status-red';
+
+            if (pet.vaxDate) {
+                const dateObj = new Date(pet.vaxDate);
+                document.getElementById('activePetVaxDate').innerText = dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+            } else {
+                document.getElementById('activePetVaxDate').innerText = "N/A";
+            }
+
+            const avatarDiv = document.getElementById('activePetPhoto');
+            if (pet.image) {
+                avatarDiv.innerHTML = `<img src="${pet.image}" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;">`;
+                avatarDiv.style.backgroundColor = 'transparent';
+                avatarDiv.style.border = '3px solid var(--primary-accent)';
+            } else {
+                avatarDiv.innerHTML = `<i class="fa-solid ${iconClass}"></i>`;
+                avatarDiv.style.backgroundColor = pet.species === 'Cat' ? '#e2e8f0' : '#fed7d7'; 
+                avatarDiv.style.color = pet.species === 'Cat' ? '#4a5568' : '#e53e3e';
+                avatarDiv.style.border = '3px solid white';
+            }
+
+            // --- VACCINATION REMINDER LOGIC ---
+            const reminderBanner = document.getElementById('vaxReminderBanner');
+            const reminderText = document.getElementById('vaxReminderText');
+
+            if (pet.nextVaxDate) {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0); // Reset time for accurate day comparison
+
+                const nextVax = new Date(pet.nextVaxDate);
+                const diffTime = nextVax - today;
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                if (diffDays <= 30 && diffDays >= 0) {
+                    // Due within 30 days
+                    reminderBanner.style.display = 'flex';
+                    reminderBanner.style.background = '#fffbeb';
+                    reminderBanner.style.borderColor = '#f6ad55';
+                    reminderBanner.style.borderLeftColor = '#dd6b20';
+                    reminderText.innerHTML = `<strong>${pet.name}</strong>'s vaccination is due in <strong>${diffDays} days</strong> (${nextVax.toLocaleDateString()}). Please schedule an appointment.`;
+                } else if (diffDays < 0) {
+                    // Overdue
+                    reminderBanner.style.display = 'flex';
+                    reminderBanner.style.background = '#fff5f5';
+                    reminderBanner.style.borderColor = '#e53e3e';
+                    reminderBanner.style.borderLeftColor = '#c53030';
+                    reminderText.innerHTML = `<strong>${pet.name}</strong>'s vaccination is <strong>overdue</strong> (was due on ${nextVax.toLocaleDateString()}). Please schedule an appointment immediately.`;
+                } else {
+                    // More than 30 days away
+                    reminderBanner.style.display = 'none';
+                }
+            } else {
+                reminderBanner.style.display = 'none';
+            }
+
+            renderUpcomingCard();
+        }
+
+        // --- UPCOMING & DUE CARD ---
+        let upcomingToken = 0;
+
+        function upEsc(str) {
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function upParseDate(str) {
+            if (!str) return null;
+            const [y, m, d] = String(str).slice(0, 10).split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        function upFormatDate(date) {
+            return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
+
+        function upDueHtml(pet) {
+            const next = upParseDate(pet.nextVaxDate);
+            const last = upParseDate(pet.vaxDate);
+            let icon = 'fa-circle-question', fg = '#718096', bg = '#edf2f7', title, sub;
+
+            if (next) {
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const days = Math.round((next - today) / 86400000);
+                const plural = n => (n === 1 ? '1 day' : n + ' days');
+                sub = 'Due date: ' + upFormatDate(next);
+
+                if (days < 0) {
+                    icon = 'fa-circle-exclamation'; fg = '#c53030'; bg = '#fff5f5';
+                    title = 'Overdue by ' + plural(-days);
+                } else if (days === 0) {
+                    icon = 'fa-bell'; fg = '#dd6b20'; bg = '#fffbeb';
+                    title = 'Due today';
+                } else if (days <= 30) {
+                    icon = 'fa-hourglass-half'; fg = '#dd6b20'; bg = '#fffbeb';
+                    title = 'Due in ' + plural(days);
+                } else {
+                    icon = 'fa-shield-heart'; fg = '#38a169'; bg = '#f0fff4';
+                    title = 'Due in ' + plural(days);
+                }
+            } else if (last) {
+                title = 'No due date set';
+                sub = 'Last vaccinated ' + upFormatDate(last);
+            } else {
+                title = 'No vaccination on record';
+                sub = 'Request a vaccination to get started.';
+            }
+
+            return `
+                <div class="list-text-sub">Next Vaccination Due</div>
+                <div style="display: flex; align-items: center; gap: 14px; margin-top: 8px;">
+                    <div style="width: 48px; height: 48px; border-radius: 50%; background: ${bg}; color: ${fg}; display: flex; justify-content: center; align-items: center; font-size: 1.3rem; flex-shrink: 0;">
+                        <i class="fa-solid ${icon}"></i>
+                    </div>
+                    <div>
+                        <div style="font-family: 'Outfit', sans-serif; font-size: 1.35rem; font-weight: 800; color: ${fg}; line-height: 1.2;">${title}</div>
+                        <div class="list-text-sub">${sub}</div>
+                    </div>
+                </div>`;
+        }
+
+        function upRequestHtml(latest, failed) {
+            const wrapStart = `<div style="margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border-color);">
+                <div class="list-text-sub">Latest Request</div>`;
+            const requestBtn = `<button class="btn-submit" style="background: var(--blue-soft); color: var(--primary-dark); margin-top: 14px;" onclick="window.location.href='requests.html'">
+                    <i class="fa-solid fa-calendar-plus"></i> Request Vaccination
+                </button>`;
+
+            if (failed) {
+                return wrapStart + `<p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 6px;">Could not load request status right now.</p></div>`;
+            }
+            if (!latest) {
+                return wrapStart + `<p style="font-size: 0.9rem; color: var(--text-dark); margin-top: 6px;">No vaccination requests for this pet yet.</p>${requestBtn}</div>`;
+            }
+
+            const status = latest.status || 'Pending';
+            const date = upParseDate(latest.preferred_date);
+            let badge = 'status-orange', message, canRequest = false;
+
+            switch (status.toLowerCase()) {
+                case 'pending':
+                    badge = 'status-orange';
+                    message = date ? 'Tentatively scheduled for ' + upFormatDate(date) + '.' : 'Waiting for MAO to assign a date. We will notify you.';
+                    break;
+                case 'approved':
+                    badge = 'status-green';
+                    message = date ? 'Scheduled for ' + upFormatDate(date) + '.' : 'Approved. The MAO will confirm your schedule soon.';
+                    break;
+                case 'completed':
+                    badge = 'status-green';
+                    message = date ? 'Vaccinated on ' + upFormatDate(date) + '.' : 'This vaccination is completed.';
+                    canRequest = true;
+                    break;
+                case 'cancelled':
+                    badge = 'status-red';
+                    message = 'This request was cancelled.';
+                    canRequest = true;
+                    break;
+                default:
+                    badge = 'status-orange';
+                    message = 'Status: ' + status;
+            }
+
+            // Show the MAO's remarks, but not the resident's own "Contact: ..." note
+            const showRemark = latest.remarks && !/^\s*Contact:/i.test(latest.remarks);
+
+            return wrapStart + `
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px;">
+                    <div class="list-text-main">${upEsc(latest.vaccine_requested || 'Vaccination')}</div>
+                    <span class="status-badge ${badge}" style="margin-top: 0;">${upEsc(status)}</span>
+                </div>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 6px;">${upEsc(message)}</p>
+                ${showRemark ? `<p style="font-size: 0.8rem; color: var(--text-dark); background: #f8fafc; border-left: 3px solid var(--primary-accent); padding: 8px 10px; border-radius: 6px; margin-top: 10px;"><strong>MAO note:</strong> ${upEsc(latest.remarks)}</p>` : ''}
+                ${canRequest ? requestBtn : ''}
+            </div>`;
+        }
+
+        function setUpcoming(html) {
+            const box = document.getElementById('upcomingCardBody');
+            if (box && box.dataset.last !== html) {
+                box.innerHTML = html;
+                box.dataset.last = html;
+            }
+        }
+
+        async function renderUpcomingCard() {
+            const pet = pets.find(p => p.id === activePetId);
+            if (!pet) {
+                setUpcoming('<div style="text-align: center; padding: 20px; color: var(--text-muted); font-size: 0.85rem;">Add a pet to see upcoming vaccinations.</div>');
+                return;
+            }
+
+            const token = ++upcomingToken;
+            const { data, error } = await supabaseClient
+                .from('vaccination_requests')
+                .select('*')
+                .eq('pet_id', pet.id)
+                .order('submitted_at', { ascending: false })
+                .limit(1);
+
+            if (token !== upcomingToken) return; // a newer render has started
+            setUpcoming(upDueHtml(pet) + upRequestHtml(data && data[0], !!error));
+        }
+
+        // --- 5. ADD PET FUNCTIONS ---
+        window.previewImage = function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                document.getElementById('fileLabel').innerHTML = `✅ ${file.name}`;
+                const reader = new FileReader();
+                reader.onload = function(e) { tempImageSrc = e.target.result; };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        window.savePetToDB = async function() {
+            const name = document.getElementById('petName').value;
+            const species = document.getElementById('petSpecies').value;
+            const sex = document.getElementById('petSex').value;
+            const breed = document.getElementById('petBreed').value;
+            const age = document.getElementById('petAge').value;
+            const weight = document.getElementById('petWeight').value;
+            const vaxStatus = document.getElementById('petVaccineStatus').value;
+            const vaxDate = document.getElementById('petVaccineDate').value;
+
+            if (!name || !breed) { showToast("Please fill in at least the Pet Name and Breed.", "error"); return; }
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { showToast("You must be logged in.", "error"); return; }
+
+            const { error } = await supabaseClient.from('pets').insert([{
+                user_id: session.user.id, 
+                pet_name: name, species: species, sex: sex, breed: breed,
+                age: age || "Unknown", weight: weight || 0, vax_status: vaxStatus, vax_date: vaxDate || null, image_url: tempImageSrc
+            }]);
+
+            if (error) { 
+                showToast("Error saving pet: " + error.message, "error"); 
+            } else {
+                showToast("Pet added successfully!", "success");
+                tempImageSrc = null;
+                document.getElementById('addPetModal').style.display = 'none';
+                
+                // Clear form inputs
+                document.getElementById('petName').value = '';
+                document.getElementById('petBreed').value = '';
+                document.getElementById('petAge').value = '';
+                document.getElementById('petWeight').value = '';
+                document.getElementById('petVaccineDate').value = '';
+                document.getElementById('fileLabel').innerHTML = "📷 Click to Upload";
+                
+                loadPets(); 
+            }
+        }
+
+        // --- 6. WEIGHT FUNCTIONS ---
+        window.openWeightModal = function() {
+            if (!activePetId) { showToast("Please select a pet first.", "error"); return; }
+            const pet = pets.find(p => p.id === activePetId);
+            document.getElementById('newWeightInput').value = pet.weight;
+            document.getElementById('updateWeightModal').style.display = 'flex';
+        }
+
+        window.saveNewWeightToDB = async function() {
+            const newWeight = document.getElementById('newWeightInput').value;
+            if (!newWeight || newWeight <= 0) { showToast("Please enter a valid weight.", "error"); return; }
+
+            const { error } = await supabaseClient.from('pets').update({ weight: newWeight }).eq('pet_id', activePetId);
+            if (error) { showToast("Error updating weight: " + error.message, "error"); } 
+            else {
+                showToast("Weight updated successfully!", "success");
+                document.getElementById('updateWeightModal').style.display = 'none';
+                loadPets(); 
+            }
+        }
+
+        // --- 7. REMOVE PET ---
+        window.removePet = function() {
+            const pet = pets.find(p => p.id === activePetId);
+            if (!pet) return;
+            
+            document.getElementById('deletePetName').innerText = pet.name;
+            document.getElementById('deleteModal').style.display = 'flex';
+        }
+
+        window.confirmDelete = async function() {
+            const { error } = await supabaseClient.from('pets').delete().eq('pet_id', activePetId);
+            
+            if (error) { 
+                showToast("Error removing pet: " + error.message, "error"); 
+            } else {
+                activePetId = null; 
+                showToast("Pet removed successfully.", "info"); 
+                document.getElementById('deleteModal').style.display = 'none';
+                loadPets();
+            }
+        }
+
+        // --- 8. VIEW VACCINATION HISTORY ---
+        window.openHistoryModal = async function() {
+            if (!activePetId) { showToast("Please select a pet first.", "error"); return; }
+            
+            document.getElementById('historyModal').style.display = 'flex';
+            const tbody = document.getElementById('historyTableBody');
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 20px;">Loading...</td></tr>';
+
+            const { data, error } = await supabaseClient.from('pet_vaccination_history')
+                .select('*')
+                .eq('pet_id', activePetId)
+                .order('date_administered', { ascending: false });
+
+            if (error || !data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 20px; color: var(--text-muted);">No vaccination history found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = '';
+            data.forEach(record => {
+                const tr = document.createElement('tr');
+                tr.style.borderBottom = '1px solid var(--border-color)';
+                
+                const dateGiven = new Date(record.date_administered).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+                const nextDue = record.next_due_date ? new Date(record.next_due_date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A';
+
+                tr.innerHTML = `
+                    <td style="padding: 12px; font-weight: 600; font-size: 0.9rem;">${record.service_name}</td>
+                    <td style="padding: 12px; font-size: 0.85rem;">${dateGiven}</td>
+                    <td style="padding: 12px; font-size: 0.85rem; color: #d69e2e; font-weight: 600;">${nextDue}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+
+    <!-- FLOATING AI CHAT WIDGET -->
+<style>
+    .chat-widget-btn {
+        position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px;
+        background: var(--primary-accent, #4a90e2); color: white; border-radius: 50%;
+        display: flex; justify-content: center; align-items: center; font-size: 1.8rem;
+        cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 9998;
+        transition: transform 0.2s;
+    }
+    .chat-widget-btn:hover { transform: scale(1.05); }
+    
+    .chat-widget-window {
+        position: fixed; bottom: 100px; right: 30px; width: 350px; height: 500px;
+        background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        display: none; flex-direction: column; overflow: hidden; z-index: 9999;
+        border: 1px solid #e2e8f0;
+    }
+    .chat-widget-window.active { display: flex; }
+    .chat-widget-header {
+        background: var(--primary-dark, #122a15); color: white; padding: 15px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-widget-header h4 { margin: 0; font-family: 'Outfit', sans-serif; font-size: 1rem; }
+    .chat-widget-header i.close-widget { cursor: pointer; color: #a0aec0; }
+    
+    .chat-widget-body {
+        flex: 1; padding: 15px; overflow-y: auto; background: #f8fafc;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-widget-msg { padding: 10px 14px; border-radius: 12px; font-size: 0.85rem; max-width: 85%; line-height: 1.4; }
+    .chat-widget-msg.user { align-self: flex-end; background: var(--primary-accent, #4a90e2); color: white; border-bottom-right-radius: 2px; }
+    .chat-widget-msg.bot { align-self: flex-start; background: white; color: #1a202c; border: 1px solid #e2e8f0; border-bottom-left-radius: 2px; }
+    
+    .chat-widget-input {
+        padding: 10px; background: white; border-top: 1px solid #e2e8f0; display: flex; gap: 8px;
+    }
+    .chat-widget-input input {
+        flex: 1; padding: 10px; border: 1px solid #e2e8f0; border-radius: 20px; outline: none; font-family: inherit; font-size: 0.85rem;
+    }
+    .chat-widget-input button {
+        background: var(--primary-accent, #4a90e2); color: white; border: none; width: 38px; height: 38px;
+        border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    }
+</style>
+
+<div class="chat-widget-btn" onclick="toggleChatWidget()">
+    <i class="fa-solid fa-robot"></i>
+</div>
+
+<div class="chat-widget-window" id="chatWidgetWindow">
+    <div class="chat-widget-header">
+        <h4><i class="fa-solid fa-robot"></i> AI Assistant</h4>
+        <i class="fa-solid fa-xmark close-widget" onclick="toggleChatWidget()"></i>
+    </div>
+    <div class="chat-widget-body" id="chatWidgetBody">
+        <div class="chat-widget-msg bot">Hello! How can I help you with your pets or agricultural needs today?</div>
+    </div>
+    <div class="chat-widget-input">
+        <input type="text" id="chatWidgetInput" placeholder="Type a message..." onkeypress="handleWidgetEnter(event)">
+        <button onclick="sendWidgetMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+    window.toggleChatWidget = function() {
+        document.getElementById('chatWidgetWindow').classList.toggle('active');
+    }
+
+    window.handleWidgetEnter = function(e) {
+        if (e.key === 'Enter') sendWidgetMessage();
+    }
+
+    window.sendWidgetMessage = async function() {
+        const input = document.getElementById('chatWidgetInput');
+        const text = input.value.trim();
+        if (text === '') return;
+
+        const body = document.getElementById('chatWidgetBody');
+
+        // User message
+        const userMsg = document.createElement('div');
+        userMsg.className = 'chat-widget-msg user';
+        userMsg.innerText = text;
+        body.appendChild(userMsg);
+        input.value = '';
+        body.scrollTop = body.scrollHeight;
+
+        // Typing indicator
+        const typingMsg = document.createElement('div');
+        typingMsg.className = 'chat-widget-msg bot';
+        typingMsg.innerHTML = '<i class="fa-solid fa-ellipsis fa-fade"></i> Thinking...';
+        body.appendChild(typingMsg);
+        body.scrollTop = body.scrollHeight;
+
+        try {
+            const response = await fetch('http://localhost:3000/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            const data = await response.json();
+            
+            body.removeChild(typingMsg);
+            const botMsg = document.createElement('div');
+            botMsg.className = 'chat-widget-msg bot';
+            botMsg.innerHTML = (data.reply || "Sorry, I couldn't understand that.").replace(/\n/g, '<br>');
+            body.appendChild(botMsg);
+            body.scrollTop = body.scrollHeight;
+        } catch (error) {
+            body.removeChild(typingMsg);
+            const errMsg = document.createElement('div');
+            errMsg.className = 'chat-widget-msg bot';
+            errMsg.style.color = '#e53e3e';
+            errMsg.innerText = "Error: Could not connect to the AI service.";
+            body.appendChild(errMsg);
+            body.scrollTop = body.scrollHeight;
+        }
+    }
+</script>
+</body>
+</html>

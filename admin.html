@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - MAO CareHub</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="admin.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        .insight-panel {
+            background: #eef4fb;
+            border-left: 5px solid #4a90e2;
+            padding: 16px 20px;
+            border-radius: 8px;
+            margin-top: 15px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.9rem;
+            line-height: 1.6;
+            color: #1a202c;
+            font-weight: 500;
+        }
+        .insight-panel .insight-title {
+            font-weight: 700;
+            color: #122a15;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .insight-panel .recommendation {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #cbd5e1;
+            color: #1a202c;
+            font-weight: 600;
+        }
+        .insight-panel .recommendation strong {
+            color: #d69e2e;
+        }
+
+        .section-banner { display: flex; align-items: center; gap: 14px; background: white; border-radius: 12px; padding: 16px 22px; margin: 10px 0 20px; border: 1px solid #e2e8f0; }
+        .section-banner .tag { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.8px; padding: 6px 13px; border-radius: 20px; color: white; white-space: nowrap; }
+        .section-banner h2 { font-family: 'Outfit', sans-serif; font-size: 1.25rem; color: #122a15; margin: 0; }
+        .section-banner p {
+            margin: 0;
+            color: #1a202c;
+            font-size: 0.95rem;
+            font-weight: 600;
+            line-height: 1.55;
+        }
+        .tag-desc { background: #4a90e2; } .tag-diag { background: #d69e2e; } .tag-presc { background: #38a169; }
+        .flag { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 0.72rem; font-weight: 700; background: #fed7d7; color: #742a2a; margin: 2px 3px 2px 0; }
+        .flag.ok { background: #c6f6d5; color: #22543d; } .flag.mid { background: #feebc8; color: #7b341e; }
+        .action-card { background: #f8fafc; border-radius: 10px; padding: 14px 16px; border-left: 5px solid #cbd5e1; margin-bottom: 12px; font-size: 0.85rem; line-height: 1.5; color: #2d3748; }
+        .action-card .ac-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 700; color: #122a15; margin-bottom: 4px; }
+        .action-card .ac-act { margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1; }
+        .sev-Info { border-left-color: #4a90e2; } .sev-High { border-left-color: #e53e3e; } .sev-Medium { border-left-color: #dd6b20; } .sev-Low { border-left-color: #38a169; }
+        .data-note { font-size: 0.75rem; color: #718096; margin: -10px 0 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="authOverlay" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #122a15; z-index: 99999; display: flex; flex-direction: column; justify-content: center; align-items: center; font-family: 'Plus Jakarta Sans', sans-serif;">
+        <div id="authLoadingState" style="text-align: center;">
+            <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 3rem; color: #4a90e2; margin-bottom: 20px;"></i>
+            <h2 style="font-family: 'Outfit'; color: white; margin: 0;">Verifying Access...</h2>
+            <p style="color: #a0aec0; font-size: 0.9rem;">Please wait a moment.</p>
+        </div>
+        
+        <div id="authDeniedMessage" style="display: none; background: #fff5f5; padding: 30px; border-radius: 12px; border: 1px solid #feb2b2; text-align: center; max-width: 400px;">
+            <h2 style="font-family: 'Outfit'; color: #c53030; margin: 0 0 10px 0; font-size: 1.5rem;">
+                <i class="fa-solid fa-lock"></i> Access Denied
+            </h2>
+            <p style="margin: 0; font-size: 0.95rem; color: #742a2a;">
+                You do not have administrator privileges. Redirecting you to the resident portal...
+            </p>
+        </div>
+    </div>
+
+    <div id="mainAppContent" class="admin-body" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; overflow: hidden;">        
+        
+        <aside class="admin-sidebar" id="dynamicNavbar">
+            <div class="sidebar-brand">
+                <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+            </div>
+
+            <ul class="admin-nav" id="navLinks">
+                <li><a href="#"><i class="fa-solid fa-circle-notch fa-spin"></i></a></li>
+            </ul>
+
+            <div class="profile-dropdown-container" style="justify-self: end; position: relative; display: flex; align-items: center; gap: 20px;">
+                
+                <div style="position: relative;">
+                    <i class="fa-solid fa-bell notification-icon"
+                       onclick="toggleNotifications()"
+                       id="notificationBell"
+                       style="position: relative; cursor: pointer; font-size: 1.2rem; color: #4a5568;">
+                        <span id="notificationDot"
+                              style="display: none; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #e53e3e; border-radius: 50%; border: 1px solid #e2e8f0;"></span>
+                    </i>
+
+                    <div id="notificationDropdown"
+                         style="display: none; position: absolute; top: 40px; right: 0; width: 320px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid #e2e8f0; z-index: 1000; overflow: hidden;">
+                        <div style="padding: 15px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
+                            <span style="font-weight: 700; font-family: 'Outfit'; color: #1a202c;">Admin Notifications</span>
+                            <span id="markAllReadBtn" onclick="markAllAsRead()" style="font-size: 0.75rem; color: #4a90e2; cursor: pointer; font-weight: 600;">Mark all read</span>
+                        </div>
+                        <div id="notificationList" style="max-height: 300px; overflow-y: auto;">
+                            <div style="padding: 20px; text-align: center; color: #718096; font-size: 0.85rem;">Loading...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="toggleProfileDropdown()" style="background: transparent; border: none; display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                    <span id="topbarRole" style="font-weight: 700; color: #1a202c; font-size: 1.1rem;">Admin</span>
+                    <div style="width: 45px; height: 45px; background: #1a202c; color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem;">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                </button>
+                
+                <div id="profileDropdownMenu" style="display: none; position: absolute; top: 60px; right: 0; background: white; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 200px; z-index: 9999; overflow: hidden;">
+                    <a href="#" onclick="switchAccount(event)" style="display: block; padding: 12px 15px; text-decoration: none; color: #4a5568; font-size: 0.9rem; border-bottom: 1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">Switch Account</a>
+                    <a href="index.html" onclick="logout(event)" style="display: block; padding: 12px 15px; text-decoration: none; color: #e53e3e; font-size: 0.9rem; font-weight: 600;" onmouseover="this.style.background='#fff5f5'" onmouseout="this.style.background='white'">Log Out</a>
+                </div>
+            </div>
+        </aside>
+
+        <main class="admin-main" style="overflow-y: auto;">
+            
+            <header class="admin-topbar">
+                <h1>Visual Analytics Dashboard</h1>
+                <span class="admin-badge">Data Updates Live</span>
+            </header>
+            
+            <div class="admin-content" style="padding-top: 0;">
+                
+                <div class="card" style="margin-bottom: 25px; padding: 20px;">
+                    <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                        <div style="font-weight: 700; color: #122a15; display: flex; align-items: center; gap: 8px;">
+                            <i class="fa-solid fa-filter" style="color: #4a90e2;"></i> Filter Analytics:
+                        </div>
+                        
+                        <select id="filterBarangay" onchange="applyFilters()" style="padding: 10px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 0.9rem; color: #4a5568; outline: none; background: white; cursor: pointer; min-width: 200px;">
+                            <option value="all">All Barangays</option>
+                        </select>
+
+                        <select id="filterMonth" onchange="applyFilters()" style="padding: 10px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 0.9rem; color: #4a5568; outline: none; background: white; cursor: pointer;">
+                            <option value="all">All Months</option>
+                            <option value="0">January</option>
+                            <option value="1">February</option>
+                            <option value="2">March</option>
+                            <option value="3">April</option>
+                            <option value="4">May</option>
+                            <option value="5">June</option>
+                            <option value="6">July</option>
+                            <option value="7">August</option>
+                            <option value="8">September</option>
+                            <option value="9">October</option>
+                            <option value="10">November</option>
+                            <option value="11">December</option>
+                        </select>
+
+                        <select id="filterYear" onchange="applyFilters()" style="padding: 10px 15px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; font-size: 0.9rem; color: #4a5568; outline: none; background: white; cursor: pointer;">
+                            <option value="all">All Years</option>
+                        </select>
+
+                        <button onclick="resetFilters()" style="margin-left: auto; padding: 10px 15px; background: white; color: #e53e3e; border: 1px solid #e53e3e; border-radius: 8px; cursor: pointer; font-weight: 600; font-family: inherit; font-size: 0.85rem; transition: 0.2s;" onmouseover="this.style.background='#fff5f5'" onmouseout="this.style.background='white'">
+                            <i class="fa-solid fa-rotate-left"></i> Reset
+                        </button>
+                    </div>
+                </div>
+
+                <div class="section-banner"><p>Current activity, demand and stock, based on the filters above.</p></div>
+
+                <div class="analytics-grid">
+                    <div class="stat-card" style="border-left-color: #4a90e2;">
+                        <div class="stat-icon" style="background: #ebf8ff; color: #4a90e2;"><i class="fa-solid fa-syringe"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-vaccine">0</h3>
+                            <p>Vaccination Requests</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="border-left-color: #38a169;">
+                        <div class="stat-icon" style="background: #f0fff4; color: #38a169;"><i class="fa-solid fa-seedling"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-agri">0</h3>
+                            <p>Agricultural Requests</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="border-left-color: #e53e3e;">
+                        <div class="stat-icon" style="background: #fff5f5; color: #e53e3e;"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-lowstock">0</h3>
+                            <p>Low Stock Items</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="border-left-color: #38a169;">
+                        <div class="stat-icon" style="background: #f0fff4; color: #38a169;"><i class="fa-solid fa-check-double"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-completed">0</h3>
+                            <p>Completed Requests</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="border-left-color: #d69e2e;">
+                        <div class="stat-icon" style="background: #fffff0; color: #d69e2e;"><i class="fa-solid fa-clock"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-pending">0</h3>
+                            <p>Pending Requests</p>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="border-left-color: #4a90e2;">
+                        <div class="stat-icon" style="background: #ebf8ff; color: #4a90e2;"><i class="fa-solid fa-users"></i></div>
+                        <div class="stat-info">
+                            <h3 id="stat-residents">0</h3>
+                            <p>Total Residents</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card" style="height: auto;">
+                        <h3>Request Status</h3>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="statusChart"></canvas>
+                        </div>
+                        <div class="insight-panel" id="insight-status">
+                            <div class="insight-title"><i class="fa-solid fa-lightbulb" style="color: #d69e2e;"></i> Interpretation</div>
+                            <div id="insight-status-text">Analyzing...</div>
+                            <div class="recommendation"><strong>Recommendation:</strong> <span id="rec-status-text">...</span></div>
+                        </div>
+                    </div>
+
+                    <div class="chart-card" style="height: auto;">
+                        <h3>Most Requested Agricultural Items</h3>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="mostRequestedChart"></canvas>
+                        </div>
+                        <div class="insight-panel" id="insight-most">
+                            <div class="insight-title"><i class="fa-solid fa-lightbulb" style="color: #d69e2e;"></i> Interpretation</div>
+                            <div id="insight-most-text">Analyzing...</div>
+                            <div class="recommendation"><strong>Recommendation:</strong> <span id="rec-most-text">...</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card" style="height: auto;">
+                        <h3>Request Trend</h3>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="trendChart"></canvas>
+                        </div>
+                        <div class="insight-panel" id="insight-trend">
+                            <div class="insight-title"><i class="fa-solid fa-lightbulb" style="color: #d69e2e;"></i> Interpretation</div>
+                            <div id="insight-trend-text">Analyzing...</div>
+                            <div class="recommendation"><strong>Recommendation:</strong> <span id="rec-trend-text">...</span></div>
+                        </div>
+                    </div>
+
+                    <div class="chart-card" style="height: auto;">
+                        <h3>Current Stock Levels</h3>
+                        <div class="chart-container" style="height: 250px;">
+                            <canvas id="stockChart"></canvas>
+                        </div>
+                        <div class="insight-panel" id="insight-stock">
+                            <div class="insight-title"><i class="fa-solid fa-lightbulb" style="color: #d69e2e;"></i> Interpretation</div>
+                            <div id="insight-stock-text">Analyzing...</div>
+                            <div class="recommendation"><strong>Recommendation:</strong> <span id="rec-stock-text">...</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="charts-grid">
+                    <div class="chart-card full-width" style="height: auto;">
+                        <h3>Supply Distribution by Category</h3>
+                        <div class="chart-container" style="max-width: 400px; margin: 0 auto; height: 250px;">
+                            <canvas id="categoryChart"></canvas>
+                        </div>
+                        <div class="insight-panel" id="insight-category" style="max-width: 500px; margin: 15px auto 0 auto;">
+                            <div class="insight-title"><i class="fa-solid fa-lightbulb" style="color: #d69e2e;"></i> Interpretation</div>
+                            <div id="insight-category-text">Analyzing...</div>
+                            <div class="recommendation"><strong>Recommendation:</strong> <span id="rec-category-text">...</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="sec-desc"></div>
+                <div id="sec-diag"></div>
+                <div id="sec-presc"></div>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const supabaseClient = supabase.createClient(
+            'https://royhfoitjlwucfaffsny.supabase.co', 
+            'sb_publishable_PFShQDwJJldO64PUd3anOA_wCOuPOyn'
+        );
+
+        // --- 1. UPDATED SECURITY CHECK (Allows Admin and Staff) ---
+        setTimeout(async function() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            
+            if (!session) {
+                window.location.replace('index.html');
+                return;
+            }
+
+            const { data: userData } = await supabaseClient.from('users').select('role').eq('email', session.user.email).maybeSingle();
+            const role = userData ? userData.role : 'Staff';
+
+            if (role === 'Admin' || role === 'Staff') {
+                document.getElementById('authOverlay').style.display = 'none';
+                document.getElementById('mainAppContent').style.display = 'flex'; 
+            } else {
+                document.getElementById('authLoadingState').style.display = 'none';
+                document.getElementById('authDeniedMessage').style.display = 'block';
+                setTimeout(() => { window.location.replace('home.html'); }, 2000);
+            }
+        }, 500); 
+
+        let globalInventory = [];
+        let chartInstances = {};
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadInventory();
+            populateBarangayFilter();
+            await populateYearFilter();
+            await applyFilters();
+            setupNavbar();
+        });
+
+        async function setupNavbar() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) return;
+
+            const { data: userData } = await supabaseClient.from('users').select('role').eq('email', session.user.email).maybeSingle();
+            const role = userData ? userData.role : 'Staff'; 
+
+            const nav = document.getElementById('navLinks');
+            const topbarRole = document.getElementById('topbarRole');
+
+            topbarRole.innerText = role === 'Admin' ? 'Admin' : 'Staff';
+
+            if (role === 'Admin') {
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_support.html') ? 'active' : ''}">
+                        <a href="admin_support.html"><i class="fa-solid fa-headset"></i><span>Tickets</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_logs.html') ? 'active' : ''}">
+                        <a href="admin_logs.html"><i class="fa-solid fa-list-ul"></i><span>Logs</span></a>
+                    </li>
+                `;
+            } else {
+                // Staff Navigation (Dashboard Added)
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_requests.html') ? 'active' : ''}">
+                        <a href="admin_requests.html"><i class="fa-solid fa-clipboard-list"></i><span>Requests</span></a>
+                    </li>
+                `;
+            }
+        }
+
+        // --- SWITCH ACCOUNT LOGIC ---
+        window.switchAccount = async function(event) {
+            if (event) event.preventDefault();
+            if (!confirm("Are you sure you want to switch accounts? You will be logged out.")) return;
+
+            const { error } = await supabaseClient.auth.signOut();
+            if (error) {
+                alert("Error switching accounts: " + error.message);
+            } else {
+                localStorage.clear(); 
+                sessionStorage.clear();
+                window.location.href = 'index.html';
+            }
+        };
+
+        window.toggleProfileDropdown = function() {
+            const dropdown = document.getElementById('profileDropdownMenu');
+            dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+        }
+
+        document.addEventListener('click', function(event) {
+            const dropdown = document.getElementById('profileDropdownMenu');
+            const button = event.target.closest('button');
+            if (!button && dropdown && dropdown.style.display === 'block') {
+                dropdown.style.display = 'none';
+            }
+        });
+
+        async function loadInventory() {
+            const { data: inv } = await supabaseClient.from('agricultural_inventory').select('*');
+            globalInventory = inv || [];
+        }
+
+        function populateBarangayFilter() {
+            const select = document.getElementById('filterBarangay');
+            const mabiniBarangays = [
+                "Brgy. Anilao East, Mabini, Batangas", "Brgy. Anilao Proper, Mabini, Batangas", "Brgy. Bagalangit, Mabini, Batangas", 
+                "Brgy. Bulacan, Mabini, Batangas", "Brgy. Calamias, Mabini, Batangas", "Brgy. Estrella, Mabini, Batangas", 
+                "Brgy. Gasang, Mabini, Batangas", "Brgy. Laurel, Mabini, Batangas", "Brgy. Ligaya, Mabini, Batangas", 
+                "Brgy. Mainaga, Mabini, Batangas", "Brgy. Mainit, Mabini, Batangas", "Brgy. Majuben, Mabini, Batangas", 
+                "Brgy. Malimatoc I, Mabini, Batangas", "Brgy. Malimatoc II, Mabini, Batangas", "Brgy. Nag-Iba, Mabini, Batangas", 
+                "Brgy. Pilahan, Mabini, Batangas", "Brgy. Poblacion, Mabini, Batangas", "Brgy. Pulang Lupa, Mabini, Batangas", 
+                "Brgy. Pulong Anahao, Mabini, Batangas", "Brgy. Pulong Balibaguhan, Mabini, Batangas", "Brgy. Pulong Niogan, Mabini, Batangas", 
+                "Brgy. Saguing, Mabini, Batangas", "Brgy. Sampaguita, Mabini, Batangas", "Brgy. San Francisco, Mabini, Batangas", 
+                "Brgy. San Jose, Mabini, Batangas", "Brgy. San Juan, Mabini, Batangas", "Brgy. San Teodoro, Mabini, Batangas", 
+                "Brgy. Santa Ana, Mabini, Batangas", "Brgy. Santa Mesa, Mabini, Batangas", "Brgy. Santo Niño, Mabini, Batangas", 
+                "Brgy. Santo Tomas, Mabini, Batangas", "Brgy. Solo, Mabini, Batangas", "Brgy. Talaga East, Mabini, Batangas", 
+                "Brgy. Talaga Proper, Mabini, Batangas"
+            ];
+
+            mabiniBarangays.forEach(barangay => {
+                const option = document.createElement('option');
+                option.value = barangay;
+                option.innerText = barangay.replace(", Mabini, Batangas", "");
+                select.appendChild(option);
+            });
+        }
+
+        /* ================= DATA LAYER =================
+           Everything is loaded once (paginated, because the database returns max 1,000 rows
+           per request) and filtered here, so the barangay / month / year filters drive
+           every card and chart. */
+        let DB = null, extrasBuilt = false;
+        const rdate = r => r.preferred_date || r.application_date;
+        const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const shortB = b => String(b).replace(', Mabini, Batangas', '').replace('Brgy. ', '');
+        const barangayList = () => [...document.getElementById('filterBarangay').options].slice(1).map(o => o.value);
+        const countBy = (rows, fn) => rows.reduce((a, r) => { const k = fn(r); a[k] = (a[k] || 0) + 1; return a; }, {});
+        const topN = (obj, n) => Object.entries(obj).sort((a, b) => b[1] - a[1]).slice(0, n);
+        const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+        const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const monthKey = d => d.slice(0, 7);
+        const monthLabel = k => MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+        const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
+        async function fetchAll(table, columns, orderCol) {
+            const rows = [], size = 1000;
+            for (let from = 0; ; from += size) {
+                const { data, error } = await supabaseClient.from(table).select(columns).order(orderCol).range(from, from + size - 1);
+                if (error) { console.error('Load failed for ' + table + ':', error.message); break; }
+                rows.push(...data);
+                if (data.length < size) break;
+            }
+            return rows;
+        }
+
+        async function loadAllData() {
+            const [users, vax, agri, pets] = await Promise.all([
+                fetchAll('users', 'user_id,address,role', 'user_id'),
+                fetchAll('vaccination_requests', 'request_id,user_id,pet_id,vaccine_requested,status,preferred_date,submitted_at', 'request_id'),
+                fetchAll('agricultural_applications', 'application_id,user_id,assistance_type,description,quantity,status,application_date,created_at', 'application_id'),
+                fetchAll('pets', 'pet_id,user_id,species,vax_status,next_vaccination_date', 'pet_id')
+            ]);
+            const addr = {};
+            users.forEach(u => { addr[u.user_id] = u.address; });
+            // Requests without an assigned date yet fall back to the date they were filed
+            DB = {
+                residents: users.filter(u => u.role === 'Resident'),
+                vax: vax.map(r => ({ ...r, address: addr[r.user_id], service: r.vaccine_requested || 'Other', filed: (r.submitted_at || '').slice(0, 10), scheduled: !!r.preferred_date, preferred_date: r.preferred_date || (r.submitted_at || '').slice(0, 10) })),
+                agri: agri.map(r => ({ ...r, address: addr[r.user_id], service: r.assistance_type || 'Other', filed: (r.created_at || '').slice(0, 10), scheduled: !!r.application_date, application_date: r.application_date || (r.created_at || '').slice(0, 10) })),
+                pets: pets.map(p => ({ ...p, address: addr[p.user_id] }))
+            };
+        }
+
+        async function populateYearFilter() {
+            if (!DB) await loadAllData();
+            const years = new Set();
+            [...DB.vax, ...DB.agri].forEach(r => { const d = rdate(r); if (d) years.add(+d.slice(0, 4)); });
+            const select = document.getElementById('filterYear');
+            [...years].sort().reverse().forEach(y => { const o = document.createElement('option'); o.value = y; o.innerText = y; select.appendChild(o); });
+        }
+
+        function resetFilters() {
+            document.getElementById('filterBarangay').value = 'all';
+            document.getElementById('filterMonth').value = 'all';
+            document.getElementById('filterYear').value = 'all';
+            applyFilters();
+        }
+
+        function getFilters() {
+            return { barangay: document.getElementById('filterBarangay').value, month: document.getElementById('filterMonth').value, year: document.getElementById('filterYear').value };
+        }
+
+        function inPeriod(dateStr, f) {
+            if (!dateStr) return false;
+            return (f.year === 'all' || +dateStr.slice(0, 4) === +f.year) && (f.month === 'all' || +dateStr.slice(5, 7) - 1 === +f.month);
+        }
+
+        async function applyFilters() {
+            if (!DB) await loadAllData();
+            if (!extrasBuilt) buildExtraSections();
+            const f = getFilters();
+            const inP = r => inPeriod(rdate(r), f);
+            const inB = r => f.barangay === 'all' || r.address === f.barangay;
+            const vaxP = DB.vax.filter(inP), agriP = DB.agri.filter(inP);   // month/year only (all barangays)
+            const vax = vaxP.filter(inB), agri = agriP.filter(inB);          // month/year + barangay
+            const all = [...vax, ...agri];
+            const cnt = st => all.filter(r => r.status === st).length;
+            const set = (id, v) => { document.getElementById(id).innerText = v; };
+
+            set('stat-vaccine', vax.length);
+            set('stat-agri', agri.length);
+            set('stat-pending', cnt('Pending'));
+            set('stat-completed', cnt('Completed'));
+            set('stat-residents', DB.residents.filter(inB).length);
+            set('stat-lowstock', globalInventory.filter(i => i.stock_quantity < i.minimum_stock * 2).length);
+
+            drawStatusChart(vax, agri);
+            drawMostRequestedChart(agri);
+            drawTrendChart(all);
+            drawStockChart();
+            drawCategoryChart();
+            drawExtras({ f, vax, agri, vaxP, agriP, all, pets: DB.pets.filter(inB) });
+        }
+
+        /* ================= SECTION BUILDERS ================= */
+        const insightBox = (id, label) => `<div class="insight-panel"><div class="insight-title"><i class="fa-solid fa-lightbulb" style="color: #d69e2e;"></i> ${label || 'Interpretation'}</div><div id="in-${id}">Analyzing...</div><div class="recommendation"><strong>Recommendation:</strong> <span id="rc-${id}">...</span></div></div>`;
+        const setInsight = (id, text, rec) => { document.getElementById('in-' + id).innerHTML = text; document.getElementById('rc-' + id).innerText = rec; };
+        const chartCard = (id, title, label) => `<div class="chart-card" style="height: auto;"><h3>${title}</h3><div class="chart-container" style="height: 250px;"><canvas id="${id}"></canvas></div>${insightBox(id, label)}</div>`;
+        const tableCard = (id, title, head) => `<div class="card" style="margin-bottom: 25px;"><div class="card-header"><h3 class="card-title">${title}</h3></div><div style="overflow-x: auto;"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody id="${id}"></tbody></table></div>${insightBox(id, 'Diagnosis')}</div>`;
+        const banner = (cls, tag, title, sub) => `<div class="section-banner"><p>${sub}</p></div>`;
+
+        function buildExtraSections() {
+            extrasBuilt = true;
+            document.getElementById('sec-desc').innerHTML =
+                `<div class="charts-grid">${chartCard('c-service', 'Vaccination Requests by Service')}${chartCard('c-barangay', 'Barangay Comparison (Top 10)')}</div>
+                 <div class="charts-grid">${chartCard('c-coverage', 'Pet Vaccination Coverage')}${chartCard('c-species', 'Registered Pets by Species')}</div>`;
+            document.getElementById('sec-diag').innerHTML =
+                banner('tag-diag', 'DIAGNOSTIC', 'Why did it happen?', 'Where requests get stuck, which areas are underperforming, and whether stock is the cause.') +
+                `<div class="charts-grid">${chartCard('c-funnel', 'Request Outcome by Service', 'Diagnosis')}${chartCard('c-wait', 'Average Lead Time to Scheduled Date (days)', 'Diagnosis')}</div>` +
+                tableCard('t-barangay', 'Barangay Diagnostic Table (highest risk first)', ['Barangay', 'Residents', 'Requests', 'Per 100 residents', 'Pending', 'Cancelled', 'Overdue pets', 'Flags']) +
+                tableCard('t-stock', 'Demand vs. Stock Coverage', ['Item', 'Requested (qty)', 'Avg per month', 'In stock', 'Months of cover', 'Status']);
+            document.getElementById('sec-presc').innerHTML =
+                banner('tag-presc', 'PRESCRIPTIVE', 'What should we do?', 'Recommended actions ranked by urgency, generated from the numbers above.') +
+                `<div class="charts-grid">${chartCard('c-forecast', 'Demand Forecast (next month)', 'Projection')}
+                 <div class="chart-card" style="height: auto;"><h3>Priority Action Plan</h3><div id="actionPlan" style="margin-top: 10px;"></div></div></div>
+                 <p class="data-note">Forecast and flags are rule-based estimates from your recorded data. Use them to guide planning, not as exact predictions.</p>`;
+        }
+
+        function hbar(entries, color) {
+            return { type: 'bar', data: { labels: entries.length ? entries.map(e => e[0]) : ['No Data'], datasets: [{ label: 'Requests', data: entries.length ? entries.map(e => e[1]) : [0], backgroundColor: color, borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } } };
+        }
+
+        function barangayStats(ctx) {
+            const today = todayStr(), m = {};
+            const get = b => (m[b] = m[b] || { name: b, residents: 0, req: 0, pending: 0, cancelled: 0, pets: 0, overdue: 0 });
+            DB.residents.forEach(u => { if (u.address) get(u.address).residents++; });
+            [...ctx.vaxP, ...ctx.agriP].forEach(r => { if (!r.address) return; const b = get(r.address); b.req++; if (r.status === 'Pending') b.pending++; if (r.status === 'Cancelled') b.cancelled++; });
+            DB.pets.forEach(p => { if (!p.address) return; const b = get(p.address); b.pets++; if (p.next_vaccination_date && p.next_vaccination_date < today) b.overdue++; });
+            const known = new Set(barangayList());
+            const list = Object.values(m).filter(b => known.has(b.name));
+            const sum = k => list.reduce((a, b) => a + b[k], 0);
+            const avg = { name: 'Municipality average', req: sum('req'), residents: sum('residents'), pending: sum('pending'), cancelled: sum('cancelled'), pets: sum('pets'), overdue: sum('overdue') };
+            const fill = b => { b.rate = b.residents ? b.req / b.residents * 100 : 0; b.pendingPct = pct(b.pending, b.req); b.cancelPct = pct(b.cancelled, b.req); b.overduePct = pct(b.overdue, b.pets); };
+            fill(avg);
+            list.forEach(b => {
+                fill(b);
+                b.flags = [];
+                if (b.req >= 5 && b.pendingPct > Math.max(25, avg.pendingPct * 1.25)) b.flags.push('Backlog');
+                if (b.residents >= 5 && b.rate < avg.rate * 0.6) b.flags.push('Low reach');
+                if (b.req >= 5 && b.cancelPct > Math.max(10, avg.cancelPct * 1.5)) b.flags.push('High cancellations');
+                if (b.pets >= 3 && b.overduePct > Math.max(15, avg.overduePct * 1.25)) b.flags.push('Overdue vaccines');
+                b.risk = b.pendingPct + b.cancelPct * 1.5 + b.overduePct + (b.flags.includes('Low reach') ? 20 : 0);
+            });
+            return { list, avg };
+        }
+
+        function drawExtras(ctx) {
+            const bs = barangayStats(ctx);
+            drawServiceChart(ctx); drawBarangayChart(ctx, bs); drawCoverageChart(ctx); drawSpeciesChart(ctx);
+            drawFunnelChart(ctx); drawWaitChart(ctx); renderBarangayTable(ctx, bs);
+            const stock = renderStockTable(ctx);
+            const fc = drawForecastChart(ctx);
+            renderActionPlan(ctx, bs, stock, fc);
+        }
+
+        /* ---------- DESCRIPTIVE ---------- */
+        function drawServiceChart(ctx) {
+            const top = topN(countBy(ctx.vax, r => r.service), 8);
+            renderChart('c-service', hbar(top, '#4a90e2'));
+            if (!top.length) return setInsight('c-service', 'No vaccination requests for this filter.', 'Launch an awareness campaign through barangay assemblies and the portal to raise participation in animal health services.');
+            setInsight('c-service', `<strong>${esc(top[0][0])}</strong> is the most requested service with <strong>${top[0][1]}</strong> of ${ctx.vax.length} requests (${pct(top[0][1], ctx.vax.length)}%).`,
+                `Prioritize vaccine procurement and veterinary staff time for ${top[0][0]}, and publish a quarterly service calendar so residents can plan ahead. Reliable, predictable service strengthens public trust in the program.`);
+        }
+
+        function drawBarangayChart(ctx, bs) {
+            const top = [...bs.list].sort((a, b) => b.req - a.req).slice(0, 10);
+            renderChart('c-barangay', { type: 'bar', data: { labels: top.map(b => shortB(b.name)), datasets: [{ label: 'Requests', data: top.map(b => b.req), backgroundColor: top.map(b => b.name === ctx.f.barangay ? '#d69e2e' : '#4a90e2'), borderRadius: 4 }] },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true } } } });
+            const total = bs.avg.req;
+            if (!total) return setInsight('c-barangay', 'No requests in this period.', 'Adjust the month or year filter to view recorded activity.');
+            if (ctx.f.barangay !== 'all') {
+                const ranked = [...bs.list].sort((a, b) => b.req - a.req), idx = ranked.findIndex(b => b.name === ctx.f.barangay), me = ranked[idx];
+                return setInsight('c-barangay', `<strong>${esc(shortB(ctx.f.barangay))}</strong> ranks <strong>#${idx + 1}</strong> of ${ranked.length} barangays with <strong>${me ? me.req : 0}</strong> requests (${pct(me ? me.req : 0, total)}% of all). Highlighted in gold.`,
+                    'Benchmark this barangay against the highest-demand areas. If demand is low relative to its population, coordinate with barangay officials on outreach; if demand is high, consider a dedicated service day to avoid overcrowding.');
+            }
+            setInsight('c-barangay', `<strong>${esc(shortB(top[0].name))}</strong> leads with <strong>${top[0].req}</strong> requests (${pct(top[0].req, total)}% of ${total}). The top 3 barangays account for ${pct(top.slice(0, 3).reduce((a, b) => a + b.req, 0), total)}%.`,
+                `Schedule additional service days and staff in ${shortB(top[0].name)} and the next highest-demand barangays, and pair them with outreach in lower-demand areas to promote equitable access across the municipality.`);
+        }
+
+        function drawCoverageChart(ctx) {
+            const today = todayStr(); let ok = 0, overdue = 0, none = 0;
+            ctx.pets.forEach(p => { if (p.next_vaccination_date && p.next_vaccination_date < today) overdue++; else if (p.vax_status === 'Fully Vaccinated') ok++; else none++; });
+            const total = ok + overdue + none;
+            renderChart('c-coverage', { type: 'doughnut', data: { labels: ['Up to date', 'Overdue', 'Not yet vaccinated'], datasets: [{ data: [ok, overdue, none], backgroundColor: ['#48bb78', '#e53e3e', '#f6ad55'] }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom' } } } });
+            if (!total) return setInsight('c-coverage', 'No registered pets for this filter.', 'Encourage pet registration through barangay assemblies and the portal. A complete registry is the foundation of rabies control and targeted service planning.');
+            const cov = pct(ok, total);
+            setInsight('c-coverage', `<strong>${cov}%</strong> of ${total} registered pets are up to date. <strong>${overdue}</strong> are overdue and <strong>${none}</strong> have not been vaccinated.`,
+                cov >= 70 ? 'Coverage meets the commonly recommended 70% level for rabies control. Sustain it with reminders before each due date and recognize barangays that maintain high coverage.' : 'Coverage is below the commonly recommended 70% level for rabies control. Conduct a catch-up vaccination drive for overdue and unvaccinated pets, supported by owner reminders, to protect residents and reduce rabies risk.');
+        }
+
+        function drawSpeciesChart(ctx) {
+            const c = countBy(ctx.pets, p => p.species || 'Other'), e = topN(c, 5);
+            renderChart('c-species', { type: 'doughnut', data: { labels: e.length ? e.map(x => x[0]) : ['No Data'], datasets: [{ data: e.length ? e.map(x => x[1]) : [1], backgroundColor: ['#4a90e2', '#38a169', '#d69e2e', '#e53e3e', '#805ad5'] }] },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom' } } } });
+            if (!e.length) return setInsight('c-species', 'No registered pets for this filter.', 'Encourage pet registration through barangay assemblies and the portal to support accurate service planning.');
+            setInsight('c-species', `<strong>${esc(e[0][0])}s</strong> make up <strong>${pct(e[0][1], ctx.pets.length)}%</strong> of ${ctx.pets.length} registered pets.`,
+                `Align vaccine, deworming and veterinary supply planning with the ${e[0][0].toLowerCase()} population, and tailor owner education materials accordingly.`);
+        }
+
+        /* ---------- DIAGNOSTIC ---------- */
+        function drawFunnelChart(ctx) {
+            const rows = ctx.all, svc = topN(countBy(rows, r => r.service), 8).map(e => e[0]);
+            const st = ['Completed', 'Approved', 'Pending', 'Cancelled'], col = ['#48bb78', '#4a90e2', '#f6ad55', '#e53e3e'];
+            renderChart('c-funnel', { type: 'bar', data: { labels: svc.length ? svc : ['No Data'], datasets: st.map((s, i) => ({ label: s, data: svc.map(n => rows.filter(r => r.service === n && r.status === s).length), backgroundColor: col[i] })) },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true, beginAtZero: true }, y: { stacked: true } }, plugins: { legend: { position: 'bottom' } } } });
+            const rates = svc.map(n => { const t = rows.filter(r => r.service === n); return { n, t: t.length, c: pct(t.filter(r => r.status === 'Completed').length, t.length), x: pct(t.filter(r => r.status === 'Cancelled').length, t.length) }; }).filter(r => r.t >= 10);
+            if (!rates.length) return setInsight('c-funnel', 'Not enough requests per service to compare outcomes.', 'Widen the filters to compare service outcomes.');
+            const worst = [...rates].sort((a, b) => a.c - b.c)[0];
+            const overall = pct(rows.filter(r => r.status === 'Completed').length, rows.length);
+            if (rates.length < 2) {
+                return setInsight('c-funnel', `Only <strong>${esc(worst.n)}</strong> has enough requests (${worst.t}) to assess. Its completion rate is <strong>${worst.c}%</strong> (${worst.x}% cancelled).`,
+                    worst.c >= 70 ? 'Completion is satisfactory. Maintain current procedures and widen the filters to benchmark additional services.' : `Completion is below the expected level. Review stock availability, staff scheduling and resident follow-up for ${worst.n}, and document the causes for corrective action.`);
+            }
+            const weak = worst.c < 70 || worst.c <= overall - 15;
+            setInsight('c-funnel', weak
+                ? `<strong>${esc(worst.n)}</strong> has the weakest completion rate at <strong>${worst.c}%</strong> (overall: ${overall}%, ${worst.x}% cancelled). Services that stall usually point to scheduling, stock or follow-up problems.`
+                : `All compared services complete at healthy rates (overall <strong>${overall}%</strong>). The lowest is <strong>${esc(worst.n)}</strong> at ${worst.c}%.`,
+                weak ? `Conduct a short process review of ${worst.n}: verify stock availability, staff scheduling and follow-up with residents, then set a target completion rate and monitor it monthly.` : 'No corrective action is required. Continue monthly monitoring and share the results with the team.');
+        }
+
+        function drawWaitChart(ctx) {
+            const byM = {};
+            ctx.all.forEach(r => { if (!r.scheduled || !r.filed) return; const d = (new Date(rdate(r)) - new Date(r.filed)) / 864e5; if (d < 0 || d > 120) return; const k = monthKey(rdate(r)); (byM[k] = byM[k] || []).push(d); });
+            // Only months with at least 5 scheduled requests are shown, so tiny samples don't distort the trend
+            const keys = Object.keys(byM).sort().filter(k => byM[k].length >= 5), avg = keys.map(k => +(byM[k].reduce((a, b) => a + b, 0) / byM[k].length).toFixed(1));
+            renderChart('c-wait', { type: 'line', data: { labels: keys.length ? keys.map(monthLabel) : ['No Data'], datasets: [{ label: 'Average days', data: keys.length ? avg : [0], borderColor: '#d69e2e', backgroundColor: 'rgba(214,158,46,0.12)', fill: true, tension: 0 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } });
+            const unsched = ctx.all.filter(r => !r.scheduled && r.status === 'Pending').length;
+            if (!keys.length) return setInsight('c-wait', `Not enough scheduled requests (5 or more in a month) to measure lead time. <strong>${unsched}</strong> pending requests are still waiting for a date.`, 'Assign schedules to pending requests promptly so that service lead times can be monitored against a standard.');
+            const last = avg[avg.length - 1], prev = avg.length > 1 ? avg[avg.length - 2] : null;
+            setInsight('c-wait', `Scheduled dates are about <strong>${last} days</strong> after filing in ${monthLabel(keys[keys.length - 1])}${prev !== null ? (last > prev ? `, up from ${prev}` : last < prev ? `, down from ${prev}` : ', unchanged') : ''}. <strong>${unsched}</strong> pending requests still have no assigned date. This is the gap between filing and the assigned date, not how quickly the MAO responds.`,
+                unsched > 0 ? `Adopt a service standard of assigning a schedule within three working days of receipt, beginning with the ${unsched} unscheduled requests. Clear timelines improve resident satisfaction and public trust.` : last > 7 ? 'Appointments are being scheduled well ahead. Add service days or deploy a mobile team to shorten waiting time.' : 'Lead times are within a reasonable range. Maintain current scheduling practice and review it quarterly.');
+        }
+
+        function flagHtml(b) { return b.flags && b.flags.length ? b.flags.map(f => `<span class="flag">${f}</span>`).join('') : '<span class="flag ok">On track</span>'; }
+
+        function renderBarangayTable(ctx, bs) {
+            const sel = ctx.f.barangay !== 'all';
+            let rows = sel ? bs.list.filter(b => b.name === ctx.f.barangay) : [...bs.list].filter(b => b.req > 0).sort((a, b) => b.risk - a.risk).slice(0, 8);
+            const tr = (b, flags) => `<tr><td><strong>${esc(shortB(b.name))}</strong></td><td>${b.residents}</td><td>${b.req}</td><td>${b.rate.toFixed(1)}</td><td>${b.pendingPct}%</td><td>${b.cancelPct}%</td><td>${b.overdue}</td><td>${flags}</td></tr>`;
+            document.getElementById('t-barangay').innerHTML = rows.map(b => tr(b, flagHtml(b))).join('') + (sel ? tr(bs.avg, '<span class="flag mid">Benchmark</span>') : '') || '<tr><td colspan="8" style="text-align:center;">No data</td></tr>';
+            const flagged = bs.list.filter(b => b.flags.length);
+            const common = topN(countBy(flagged.flatMap(b => b.flags), f => f), 1)[0];
+            if (sel) {
+                const b = rows[0];
+                return setInsight('t-barangay', b ? (b.flags.length ? `${esc(shortB(b.name))} is flagged for <strong>${b.flags.join(', ')}</strong>. It has ${b.rate.toFixed(1)} requests per 100 residents against a municipal average of ${bs.avg.rate.toFixed(1)}.` : `${esc(shortB(b.name))} is performing in line with the municipal average.`) : 'No data for this barangay.',
+                    b && b.flags.length ? 'Address the flagged issues through the targeted actions in the Priority Action Plan below, in coordination with the barangay officials.' : 'No intervention is required. Continue routine monitoring.');
+            }
+            setInsight('t-barangay', flagged.length ? `<strong>${flagged.length}</strong> of ${bs.list.length} barangays are flagged. The most common issue is <strong>${common[0]}</strong> (${common[1]} barangays). Flags compare each barangay with the municipal average.` : 'No barangay is flagged in this period.',
+                flagged.length ? `Prioritize the barangays at the top of this table, starting with ${common[0].toLowerCase()} concerns, and agree on improvement targets with the barangay officials.` : 'All barangays are within the normal range. Continue monthly monitoring.');
+        }
+
+        function renderStockTable(ctx) {
+            const clean = d => { let n = String(d || '').split('(Qty:')[0].trim(); if (n.includes(':')) n = n.split(':').pop().trim(); return n; };
+            const months = new Set(ctx.agri.map(r => monthKey(rdate(r)))).size || 1, demand = {};
+            ctx.agri.forEach(r => { const n = clean(r.description); if (n) demand[n] = (demand[n] || 0) + (r.quantity || 1); });
+            const norm = x => String(x || '').toLowerCase();
+            const rows = topN(demand, 6).map(([name, qty]) => {
+                const inv = globalInventory.find(i => norm(i.item_name) === norm(name)) || globalInventory.find(i => norm(name).includes(norm(i.item_name)) || norm(i.item_name).includes(norm(name)));
+                const monthly = qty / months, cover = inv && monthly ? inv.stock_quantity / monthly : null;
+                return { name, qty, monthly, inv, cover, need: inv ? Math.max(0, Math.ceil(monthly * 2 - inv.stock_quantity)) : 0, level: cover === null ? 'No match' : cover < 1 ? 'Critical' : cover < 2 ? 'Low' : 'OK' };
+            });
+            const cls = l => (l === 'Critical' ? 'flag' : l === 'Low' ? 'flag mid' : 'flag ok');
+            document.getElementById('t-stock').innerHTML = rows.map(r => `<tr><td><strong>${esc(r.name)}</strong></td><td>${r.qty}</td><td>${Math.round(r.monthly)}</td><td>${r.inv ? r.inv.stock_quantity + ' ' + esc(r.inv.unit || '') : '—'}</td><td>${r.cover === null ? '—' : r.cover.toFixed(1)}</td><td><span class="${cls(r.level)}">${r.level}</span></td></tr>`).join('') || '<tr><td colspan="6" style="text-align:center;">No agricultural demand in this filter</td></tr>';
+            const risky = rows.filter(r => r.level === 'Critical' || r.level === 'Low');
+            if (!rows.length) setInsight('t-stock', 'No agricultural demand recorded for this filter.', 'No procurement action is required for this filter.');
+            else setInsight('t-stock', risky.length ? `<strong>${risky.length}</strong> of the top requested items will run short soon, for example <strong>${esc(risky[0].name)}</strong> (${risky[0].cover.toFixed(1)} months of cover). Stock shortages can delay approvals.` : 'The most requested items have at least 2 months of stock cover.',
+                risky.length ? `Initiate procurement of ${risky.map(r => r.name).slice(0, 3).join(', ')} to prevent service interruptions, and set reorder points based on monthly demand. Items marked "No match" may use different names in the inventory; align the naming for accurate tracking.` : 'Maintain current procurement and review reorder points quarterly against actual demand.');
+            return rows;
+        }
+
+        /* ---------- PRESCRIPTIVE ---------- */
+        function drawForecastChart(ctx) {
+            const byM = {};
+            [...DB.vax, ...DB.agri].filter(r => ctx.f.barangay === 'all' || r.address === ctx.f.barangay).forEach(r => { const d = rdate(r); if (d) byM[monthKey(d)] = (byM[monthKey(d)] || 0) + 1; });
+            const keys = Object.keys(byM).sort(), vals = keys.map(k => byM[k]);
+            if (keys.length < 2) {
+                renderChart('c-forecast', { type: 'line', data: { labels: ['No Data'], datasets: [{ data: [0] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } } });
+                setInsight('c-forecast', 'At least two months of data are needed to estimate next month.', 'Continue recording requests; at least two months of data are needed to support demand planning.');
+                return null;
+            }
+            const l3 = vals.slice(-3), slope = (l3[l3.length - 1] - l3[0]) / (l3.length - 1), last = vals[vals.length - 1];
+            const proj = Math.max(0, Math.round(last + slope));
+            const [y, m] = keys[keys.length - 1].split('-').map(Number), nd = new Date(y, m, 1);
+            const nextKey = nd.getFullYear() + '-' + String(nd.getMonth() + 1).padStart(2, '0'), nextLabel = monthLabel(nextKey);
+            renderChart('c-forecast', { type: 'line', data: { labels: keys.map(monthLabel).concat(nextLabel + ' (forecast)'), datasets: [
+                { label: 'Actual', data: vals.concat([null]), borderColor: '#38a169', backgroundColor: 'rgba(56,161,105,0.12)', fill: true, tension: 0.3 },
+                { label: 'Forecast', data: vals.map((v, i) => (i === vals.length - 1 ? v : null)).concat([proj]), borderColor: '#d69e2e', borderDash: [6, 5], pointStyle: 'rectRot', pointRadius: 6, fill: false }] },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { position: 'bottom' } } } });
+            const change = last ? Math.round((proj - last) / last * 100) : 0;
+            setInsight('c-forecast', `About <strong>${proj}</strong> requests are expected in <strong>${nextLabel}</strong>, ${change > 0 ? change + '% above' : change < 0 ? Math.abs(change) + '% below' : 'in line with'} ${monthLabel(keys[keys.length - 1])} (${last}). Based on the trend of the last ${l3.length} months.`,
+                change > 10 ? 'Demand is projected to rise. Plan additional staff on peak days, procure vaccines and supplies in advance, and consider extra barangay service days.' : 'Demand is projected to remain steady. Maintain current staffing and stock, and review the projection monthly.');
+            return { proj, last, nextLabel };
+        }
+
+        function renderActionPlan(ctx, bs, stock, fc) {
+            const items = [], sel = ctx.f.barangay !== 'all', scope = sel ? shortB(ctx.f.barangay) : 'the municipality';
+            const all = ctx.all, total = all.length, today = todayStr();
+            const pending = all.filter(r => r.status === 'Pending').length, cancelled = all.filter(r => r.status === 'Cancelled').length;
+            const unsched = all.filter(r => !r.scheduled && r.status === 'Pending').length;
+
+            if (total >= 10 && pct(pending, total) >= 25) items.push({ sev: pct(pending, total) >= 40 ? 'High' : 'Medium', title: 'Reduce the request backlog',
+                evidence: `${pending} of ${total} requests (${pct(pending, total)}%) in ${scope} are pending${unsched ? `; ${unsched} have no assigned date` : ''}.`,
+                action: unsched ? `Assign schedules to the ${unsched} unscheduled requests, then consolidate the remaining pending requests into one service day per barangay. Adopt a three-working-day standard for scheduling.` : 'Review and schedule pending requests in order of filing, and consolidate them into one service day per barangay.',
+                impact: 'Faster service builds resident trust and reduces follow-up inquiries to the office.' });
+
+            const overdue = ctx.pets.filter(p => p.next_vaccination_date && p.next_vaccination_date < today).length;
+            if (overdue > 0) {
+                const worst = sel ? null : [...bs.list].sort((a, b) => b.overdue - a.overdue)[0];
+                const where = worst && worst.overdue ? ' in ' + shortB(worst.name) : '';
+                items.push({ sev: pct(overdue, ctx.pets.length) >= 20 ? 'High' : 'Medium', title: 'Conduct a catch-up vaccination drive',
+                    evidence: `${overdue} registered pet(s) in ${scope} are past their next vaccination date${worst && worst.overdue ? `; the highest number is in ${shortB(worst.name)} (${worst.overdue})` : ''}.`,
+                    action: `Hold a catch-up anti-rabies vaccination drive${where} with the barangay officials, supported by owner reminders through the portal and barangay announcements.`,
+                    impact: 'Higher vaccination coverage lowers rabies risk and protects residents, especially children.' });
+            }
+
+            const low = sel ? bs.list.filter(b => b.name === ctx.f.barangay && b.flags.includes('Low reach')) : bs.list.filter(b => b.flags.includes('Low reach')).sort((a, b) => a.rate - b.rate).slice(0, 3);
+            if (low.length) items.push({ sev: 'Medium', title: 'Strengthen outreach in low-participation barangays',
+                evidence: `${low.map(b => `${shortB(b.name)} (${b.rate.toFixed(1)} requests per 100 residents)`).join(', ')} compared with ${bs.avg.rate.toFixed(1)} for the municipality.`,
+                action: 'Coordinate with barangay officials on an information campaign and a mobile service day, and assist residents who have limited access to the portal.',
+                impact: 'Ensures equitable access to MAO services in every barangay.' });
+
+            (stock || []).filter(r => r.level === 'Critical' || r.level === 'Low').slice(0, 2).forEach(r => items.push({ sev: r.level === 'Critical' ? 'High' : 'Medium', title: `Replenish ${r.name}`,
+                evidence: `${r.inv.stock_quantity} ${r.inv.unit || 'units'} remaining, roughly ${r.cover.toFixed(1)} month(s) of demand (about ${Math.round(r.monthly)} per month).`,
+                action: `Initiate procurement of at least ${r.need} ${r.inv.unit || 'units'} to cover the next two months, and set a reorder point to avoid future shortages.`,
+                impact: 'Prevents service interruptions and keeps agricultural support dependable for farmers.' }));
+
+            if (total >= 10 && pct(cancelled, total) >= 12) items.push({ sev: 'Medium', title: 'Reduce cancelled requests',
+                evidence: `${cancelled} of ${total} requests (${pct(cancelled, total)}%) in ${scope} were cancelled.`,
+                action: 'Send reminders one day before each scheduled service, verify contact details at approval, and offer a simple rescheduling option.',
+                impact: 'Makes better use of staff time and supplies, so more residents can be served.' });
+
+            if (fc) items.push({ sev: fc.proj > fc.last * 1.1 ? 'Medium' : 'Low', title: `Prepare for ${fc.nextLabel}`,
+                evidence: `About ${fc.proj} requests are expected, compared with ${fc.last} in the latest month.`,
+                action: fc.proj > fc.last * 1.1 ? 'Plan additional staff on peak days, procure vaccines and supplies in advance, and consider extra barangay service days.' : 'Maintain current staffing and stock, and review the projection after next month’s data.',
+                impact: 'Proactive planning keeps service quality steady as demand changes.' });
+
+            const order = { High: 0, Medium: 1, Low: 2 };
+            items.sort((a, b) => order[a.sev] - order[b.sev]);
+            const badge = { High: 'flag', Medium: 'flag mid', Low: 'flag ok' };
+            let html = items.length
+                ? items.slice(0, 7).map(i => `<div class="action-card sev-${i.sev}"><div class="ac-head"><span>${esc(i.title)}</span><span class="${badge[i.sev]}">${i.sev}</span></div><div>${esc(i.evidence)}</div><div class="ac-act"><strong>Action:</strong> ${esc(i.action)}</div><div style="margin-top: 4px;"><strong>Benefit:</strong> ${esc(i.impact)}</div></div>`).join('')
+                : '<div class="action-card sev-Low">No urgent actions. All indicators are within the normal range for this filter.</div>';
+
+            // Strategic recommendations: longer-term initiatives for the municipality
+            const upToDate = ctx.pets.filter(p => p.vax_status === 'Fully Vaccinated' && !(p.next_vaccination_date && p.next_vaccination_date < today)).length;
+            const strategic = [];
+            if (ctx.pets.length && pct(upToDate, ctx.pets.length) < 70) strategic.push('<strong>Rabies-Free Mabini campaign.</strong> Set a vaccination coverage target for each barangay, coordinate with the Municipal Health Office, barangay officials and schools, and recognize barangays that reach the target.');
+            if (ctx.agri.length) strategic.push('<strong>Seasonal input calendar.</strong> Publish a yearly schedule of seed, seedling and fertilizer distributions aligned with the planting seasons so farmers can plan ahead.');
+            if (low.length) strategic.push('<strong>Assisted access points.</strong> Set up help desks in barangay halls to assist residents who have limited access to the internet or the portal.');
+            strategic.push('<strong>Monthly performance review.</strong> Present this dashboard to the LGU planning office and barangay officials each month, and agree on targets for completion rate, vaccination coverage and scheduling time.');
+            html += `<div class="action-card sev-Info"><div class="ac-head"><span>Strategic recommendations for the municipality</span><span class="flag mid" style="background: #bee3f8; color: #2c5282;">Long-term</span></div><ul style="margin: 6px 0 0 18px; padding: 0;">${strategic.map(t => `<li style="margin-bottom: 6px;">${t}</li>`).join('')}</ul></div>`;
+            document.getElementById('actionPlan').innerHTML = html;
+        }
+
+        function renderChart(chartId, config) {
+            if (chartInstances[chartId]) chartInstances[chartId].destroy();
+            const ctx = document.getElementById(chartId).getContext('2d');
+            chartInstances[chartId] = new Chart(ctx, config);
+        }
+
+        function drawStatusChart(vax, agri) {
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const monthlyStats = {};
+            monthNames.forEach(m => monthlyStats[m] = { p: 0, c: 0 });
+
+            const all = [...vax, ...agri];
+            all.forEach(r => {
+                const dateStr = r.preferred_date || r.application_date;
+                if (dateStr) {
+                    const m = new Date(dateStr).toLocaleString('en-US', { month: 'short' });
+                    if (monthlyStats[m]) {
+                        if (r.status === 'Pending' || r.status === 'Approved') monthlyStats[m].p++;
+                        else if (r.status === 'Completed') monthlyStats[m].c++;
+                    }
+                }
+            });
+
+            let totalP = 0, totalC = 0;
+            let peakMonth = null, peakCount = 0;
+            monthNames.forEach(m => {
+                totalP += monthlyStats[m].p;
+                totalC += monthlyStats[m].c;
+                const total = monthlyStats[m].p + monthlyStats[m].c;
+                if (total > peakCount) { peakCount = total; peakMonth = m; }
+            });
+
+            if (all.length === 0) {
+                document.getElementById('insight-status-text').innerText = "No request data available for the selected filter.";
+                document.getElementById('rec-status-text').innerText = "Adjust the filters, or promote portal use through barangay assemblies to encourage requests.";
+            } else {
+                document.getElementById('insight-status-text').innerHTML = `Total of <strong>${all.length}</strong> requests were recorded. <strong>${totalP}</strong> are pending/approved and <strong>${totalC}</strong> are completed. The highest volume of requests occurred in <strong>${peakMonth}</strong>.`;
+                
+                if (totalP > totalC) {
+                    document.getElementById('rec-status-text').innerText = `Allocate additional staff and service days in ${peakMonth}, the peak month, and clear the pending queue in order of filing to prevent backlogs.`;
+                } else {
+                    document.getElementById('rec-status-text').innerText = `The office is clearing requests at a good pace. Sustain this performance through monthly monitoring.`;
+                }
+            }
+
+            renderChart('statusChart', {
+                type: 'bar',
+                data: {
+                    labels: monthNames,
+                    datasets: [
+                        { label: 'Pending/Approved', data: monthNames.map(m => monthlyStats[m].p), backgroundColor: '#f6ad55', borderRadius: 4 },
+                        { label: 'Completed', data: monthNames.map(m => monthlyStats[m].c), backgroundColor: '#48bb78', borderRadius: 4 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+            });
+        }
+
+        function drawMostRequestedChart(agri) {
+            let itemCounts = {};
+            agri.forEach(r => {
+                if (r.description) {
+                    let cleanName = r.description.split('(Qty:')[0].trim();
+                    if(cleanName.includes(':')) {
+                        cleanName = cleanName.split(':').pop().trim();
+                    }
+                    itemCounts[cleanName] = (itemCounts[cleanName] || 0) + 1;
+                }
+            });
+            const sorted = Object.entries(itemCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+            if (sorted.length === 0) {
+                document.getElementById('insight-most-text').innerText = "No agricultural requests recorded for this filter.";
+                document.getElementById('rec-most-text').innerText = "No items require priority procurement for this filter.";
+            } else {
+                const topItem = sorted[0];
+                document.getElementById('insight-most-text').innerHTML = `The most requested item is <strong>${topItem[0]}</strong> with <strong>${topItem[1]}</strong> requests, followed by <strong>${sorted[1] ? sorted[1][0] : 'N/A'}</strong>.`;
+                document.getElementById('rec-most-text').innerText = `Ensure steady stock of ${topItem[0]} and prioritize it in upcoming distribution programs. Scheduling distributions to match the planting season helps farmers receive inputs when they need them most.`;
+            }
+
+            renderChart('mostRequestedChart', {
+                type: 'bar',
+                data: {
+                    labels: sorted.length ? sorted.map(i => i[0]) : ['No Data'],
+                    datasets: [{ label: 'Requests', data: sorted.length ? sorted.map(i => i[1]) : [0], backgroundColor: '#4a90e2', borderRadius: 4 }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true } }, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function drawTrendChart(allReqs) {
+            let dateCounts = {};
+            allReqs.forEach(r => {
+                const dateStr = r.preferred_date || r.application_date;
+                if (dateStr) {
+                    const label = new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                    dateCounts[label] = (dateCounts[label] || 0) + 1;
+                }
+            });
+            const sortedDates = Object.keys(dateCounts).sort((a, b) => new Date(a) - new Date(b)).slice(-10);
+
+            if (sortedDates.length === 0) {
+                document.getElementById('insight-trend-text').innerText = "No activity recorded for the selected filter.";
+                document.getElementById('rec-trend-text').innerText = "Promote the portal through barangay assemblies and the MAO’s communication channels to increase participation.";
+            } else {
+                const firstDay = sortedDates[0], lastDay = sortedDates[sortedDates.length - 1];
+                const trend = dateCounts[lastDay] - dateCounts[firstDay];
+                const trendText = trend > 0 ? "increasing" : (trend < 0 ? "decreasing" : "stable");
+                document.getElementById('insight-trend-text').innerHTML = `Activity from <strong>${firstDay}</strong> to <strong>${lastDay}</strong> shows an <strong>${trendText}</strong> trend.`;
+                document.getElementById('rec-trend-text').innerText = trend > 0 
+                    ? "Demand is rising. Prepare additional staff and supplies, and consider extra service days to maintain service quality." 
+                    : "Activity is flat or declining. Strengthen outreach through barangay officials, schools and farmer groups to widen program reach.";
+            }
+
+            renderChart('trendChart', {
+                type: 'line',
+                data: {
+                    labels: sortedDates.length ? sortedDates : ['No Data'],
+                    datasets: [{ label: 'Requests per Day', data: sortedDates.length ? sortedDates.map(d => dateCounts[d]) : [0], borderColor: '#38a169', backgroundColor: 'rgba(56, 161, 105, 0.1)', fill: true, tension: 0.4 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function drawStockChart() {
+            const topStock = globalInventory.slice(0, 5);
+            let lowestItem = null, lowestStock = Infinity;
+            globalInventory.forEach(item => {
+                if (item.stock_quantity < lowestStock) { lowestStock = item.stock_quantity; lowestItem = item; }
+            });
+
+            if (globalInventory.length === 0) {
+                document.getElementById('insight-stock-text').innerText = "No inventory records found.";
+                document.getElementById('rec-stock-text').innerText = "Encode inventory items so that stock can be monitored and procurement planned.";
+            } else if (lowestItem && lowestStock < lowestItem.minimum_stock * 2) {
+                document.getElementById('insight-stock-text').innerHTML = `The lowest stock item is <strong>${lowestItem.item_name}</strong> with only <strong>${lowestStock}</strong> ${lowestItem.unit} remaining.`;
+                document.getElementById('rec-stock-text').innerText = `Initiate procurement of ${lowestItem.item_name} without delay and set a reorder point to prevent future shortages.`;
+            } else {
+                document.getElementById('insight-stock-text').innerText = "All inventory items are currently at healthy stock levels.";
+                document.getElementById('rec-stock-text').innerText = "Stock levels are adequate. Continue monitoring and review reorder points each quarter.";
+            }
+
+            renderChart('stockChart', {
+                type: 'bar',
+                data: {
+                    labels: topStock.length ? topStock.map(i => i.item_name) : ['No Data'],
+                    datasets: [{ label: 'Stock', data: topStock.length ? topStock.map(i => i.stock_quantity) : [0], backgroundColor: '#e53e3e', borderRadius: 4 }]
+                },
+                options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true } }, plugins: { legend: { display: false } } }
+            });
+        }
+
+        function drawCategoryChart() {
+            let categories = { 'Seeds': 0, 'Seedlings': 0, 'Fertilizers': 0, 'Pesticides': 0 };
+            globalInventory.forEach(item => {
+                if (item.category === 'Seeds') categories['Seeds'] += item.stock_quantity;
+                else if (item.category === 'Seedling') categories['Seedlings'] += item.stock_quantity;
+                else if (item.category === 'Fertilizer') categories['Fertilizers'] += item.stock_quantity;
+                else if (item.category === 'Pesticide') categories['Pesticides'] += item.stock_quantity;
+            });
+
+            let topCat = null, topVal = 0;
+            Object.entries(categories).forEach(([k, v]) => { if (v > topVal) { topVal = v; topCat = k; } });
+
+            const total = Object.values(categories).reduce((a, b) => a + b, 0);
+            if (total === 0) {
+                document.getElementById('insight-category-text').innerText = "No inventory data available.";
+                document.getElementById('rec-category-text').innerText = "Encode inventory items to enable category-level planning.";
+            } else {
+                const pct = Math.round((topVal / total) * 100);
+                document.getElementById('insight-category-text').innerHTML = `<strong>${topCat}</strong> makes up <strong>${pct}%</strong> of your total inventory, making it the dominant category.`;
+                document.getElementById('rec-category-text').innerText = `Maintain a reliable supply of ${topCat} while keeping a balanced mix across other categories, and align purchases with seasonal farmer demand.`;
+            }
+
+            renderChart('categoryChart', {
+                type: 'doughnut',
+                data: {
+                    labels: ['Seeds', 'Seedlings', 'Fertilizers', 'Pesticides'],
+                    datasets: [{ data: [categories['Seeds'] || 1, categories['Seedlings'] || 1, categories['Fertilizers'] || 1, categories['Pesticides'] || 1], backgroundColor: ['#38a169', '#4a90e2', '#d69e2e', '#e53e3e'], borderWidth: 0 }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+
+        async function loadAdminNotifications() {
+            const list = document.getElementById('notificationList');
+            const dot  = document.getElementById('notificationDot');
+            if (!list || !dot) return;
+
+            const [{ data: vax }, { data: agri }, { data: pendRes }] = await Promise.all([
+                supabaseClient.from('vaccination_requests').select('request_id, pet_name, vaccine_requested, submitted_at, status').eq('status', 'Pending').order('submitted_at', { ascending: false }).limit(5),
+                supabaseClient.from('agricultural_applications').select('application_id, assistance_type, description, created_at, status').eq('status', 'Pending').order('created_at', { ascending: false }).limit(5),
+                supabaseClient.from('users').select('user_id, full_name, created_at, verification_status').eq('verification_status', 'Pending').order('created_at', { ascending: false }).limit(5)
+            ]);
+
+            const items = [];
+
+            (vax || []).forEach(v => items.push({ title: 'New Vaccination Request', message: `${v.pet_name} — ${v.vaccine_requested}`, time: v.submitted_at, icon: 'fa-syringe', color: '#4a90e2', link: 'admin_requests.html' }));
+            (agri || []).forEach(a => items.push({ title: 'New Agricultural Request', message: `${a.assistance_type} — ${a.description}`, time: a.created_at, icon: 'fa-seedling', color: '#38a169', link: 'admin_requests.html' }));
+            (pendRes || []).forEach(r => items.push({ title: 'Resident Awaiting Verification', message: `${r.full_name} — needs document review`, time: r.created_at, icon: 'fa-user-clock', color: '#d69e2e', link: 'resi.html' }));
+
+            items.sort((a, b) => new Date(b.time) - new Date(a.time));
+            dot.style.display = items.length > 0 ? 'block' : 'none';
+
+            if (items.length === 0) {
+                list.innerHTML = `<div style="padding: 30px 20px; text-align: center; color: #a0aec0; font-size: 0.85rem;"><i class="fa-solid fa-bell-slash" style="font-size: 1.5rem; margin-bottom: 8px; display: block;"></i> No pending items. All caught up!</div>`;
+                return;
+            }
+
+            list.innerHTML = '';
+            items.forEach(n => {
+                const el = document.createElement('div');
+                el.style.cssText = `padding: 12px 15px; border-bottom: 1px solid #e2e8f0; cursor: pointer; transition: 0.2s; display: flex; gap: 10px; align-items: flex-start;`;
+                el.onmouseover = () => el.style.background = '#f8fafc';
+                el.onmouseout  = () => el.style.background = 'white';
+                el.onclick = () => { window.location.href = n.link; };
+
+                const ago = adminTimeAgo(new Date(n.time));
+                el.innerHTML = `
+                    <div style="width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; background: ${n.color}15; color: ${n.color}; display: flex; justify-content: center; align-items: center;">
+                        <i class="fa-solid ${n.icon}" style="font-size: 0.9rem;"></i>
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="font-weight: 700; color: #1a202c; font-size: 0.82rem; margin-bottom: 2px;">${n.title}</div>
+                        <div style="font-size: 0.75rem; color: #718096; line-height: 1.3;">${n.message}</div>
+                        <div style="font-size: 0.7rem; color: #a0aec0; margin-top: 4px;"><i class="fa-solid fa-clock"></i> ${ago}</div>
+                    </div>
+                `;
+                list.appendChild(el);
+            });
+        }
+
+        function adminTimeAgo(date) {
+            const s = Math.floor((new Date() - date) / 1000);
+            if (s < 60) return 'Just now';
+            if (s < 3600) return Math.floor(s / 60) + ' min ago';
+            if (s < 86400) return Math.floor(s / 3600) + ' hrs ago';
+            return Math.floor(s / 86400) + ' days ago';
+        }
+
+        window.toggleNotifications = async function () {
+            const dd = document.getElementById('notificationDropdown');
+            if (!dd) return;
+            if (dd.style.display === 'none' || dd.style.display === '') {
+                dd.style.display = 'block';
+                await loadAdminNotifications();
+            } else {
+                dd.style.display = 'none';
+            }
+        };
+
+        window.markAllAsRead = function () {
+            const dot = document.getElementById('notificationDot');
+            if (dot) dot.style.display = 'none';
+            const list = document.getElementById('notificationList');
+            if (list) list.innerHTML = `<div style="padding: 30px 20px; text-align: center; color: #a0aec0; font-size: 0.85rem;">All marked as read.</div>`;
+        };
+
+        document.addEventListener('click', (e) => {
+            const dd = document.getElementById('notificationDropdown');
+            const bell = document.getElementById('notificationBell');
+            if (dd && bell && !bell.contains(e.target) && !dd.contains(e.target)) {
+                dd.style.display = 'none';
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setTimeout(loadAdminNotifications, 800);
+            setInterval(loadAdminNotifications, 60000);
+        });
+
+    </script>
+
+    <style>
+        .chat-widget-btn {
+            position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px;
+            background: var(--primary-accent, #4a90e2); color: white; border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; font-size: 1.8rem;
+            cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 9998;
+            transition: transform 0.2s;
+        }
+        .chat-widget-btn:hover { transform: scale(1.05); }
+        
+        .chat-widget-window {
+            position: fixed; bottom: 100px; right: 30px; width: 350px; height: 500px;
+            background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            display: none; flex-direction: column; overflow: hidden; z-index: 9999;
+            border: 1px solid #e2e8f0;
+        }
+        .chat-widget-window.active { display: flex; }
+        .chat-widget-header {
+            background: var(--primary-dark, #122a15); color: white; padding: 15px;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .chat-widget-header h4 { margin: 0; font-family: 'Outfit', sans-serif; font-size: 1rem; }
+        .chat-widget-header i.close-widget { cursor: pointer; color: #a0aec0; }
+        
+        .chat-widget-body {
+            flex: 1; padding: 15px; overflow-y: auto; background: #f8fafc;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .chat-widget-msg { padding: 10px 14px; border-radius: 12px; font-size: 0.85rem; max-width: 85%; line-height: 1.4; }
+        .chat-widget-msg.user { align-self: flex-end; background: var(--primary-accent, #4a90e2); color: white; border-bottom-right-radius: 2px; }
+        .chat-widget-msg.bot { align-self: flex-start; background: white; color: #1a202c; border: 1px solid #e2e8f0; border-bottom-left-radius: 2px; }
+        
+        .chat-widget-input {
+            padding: 10px; background: white; border-top: 1px solid #e2e8f0; display: flex; gap: 8px;
+        }
+        .chat-widget-input input {
+            flex: 1; padding: 10px; border: 1px solid #e2e8f0; border-radius: 20px; outline: none; font-family: inherit; font-size: 0.85rem;
+        }
+        .chat-widget-input button {
+            background: var(--primary-accent, #4a90e2); color: white; border: none; width: 38px; height: 38px;
+            border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center;
+        }
+    </style>
+
+    <div class="chat-widget-btn" onclick="toggleChatWidget()">
+        <i class="fa-solid fa-robot"></i>
+    </div>
+
+    <div class="chat-widget-window" id="chatWidgetWindow">
+        <div class="chat-widget-header">
+            <h4><i class="fa-solid fa-robot"></i> AI Assistant</h4>
+            <i class="fa-solid fa-xmark close-widget" onclick="toggleChatWidget()"></i>
+        </div>
+        <div class="chat-widget-body" id="chatWidgetBody">
+            <div class="chat-widget-msg bot">Hello! How can I help you with your pets or agricultural needs today?</div>
+        </div>
+        <div class="chat-widget-input">
+            <input type="text" id="chatWidgetInput" placeholder="Type a message..." onkeypress="handleWidgetEnter(event)">
+            <button onclick="sendWidgetMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <script>
+        window.toggleChatWidget = function() {
+            document.getElementById('chatWidgetWindow').classList.toggle('active');
+        }
+
+        window.handleWidgetEnter = function(e) {
+            if (e.key === 'Enter') sendWidgetMessage();
+        }
+
+        window.sendWidgetMessage = async function() {
+            const input = document.getElementById('chatWidgetInput');
+            const text = input.value.trim();
+            if (text === '') return;
+
+            const body = document.getElementById('chatWidgetBody');
+
+            const userMsg = document.createElement('div');
+            userMsg.className = 'chat-widget-msg user';
+            userMsg.innerText = text;
+            body.appendChild(userMsg);
+            input.value = '';
+            body.scrollTop = body.scrollHeight;
+
+            const typingMsg = document.createElement('div');
+            typingMsg.className = 'chat-widget-msg bot';
+            typingMsg.innerHTML = '<i class="fa-solid fa-ellipsis fa-fade"></i> Thinking...';
+            body.appendChild(typingMsg);
+            body.scrollTop = body.scrollHeight;
+
+            try {
+                const response = await fetch('http://localhost:3000/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+                const data = await response.json();
+                
+                body.removeChild(typingMsg);
+                const botMsg = document.createElement('div');
+                botMsg.className = 'chat-widget-msg bot';
+                botMsg.innerHTML = (data.reply || "Sorry, I couldn't understand that.").replace(/\n/g, '<br>');
+                body.appendChild(botMsg);
+                body.scrollTop = body.scrollHeight;
+            } catch (error) {
+                body.removeChild(typingMsg);
+                const errMsg = document.createElement('div');
+                errMsg.className = 'chat-widget-msg bot';
+                errMsg.style.color = '#e53e3e';
+                errMsg.innerText = "Error: Could not connect to the AI service.";
+                body.appendChild(errMsg);
+                body.scrollTop = body.scrollHeight;
+            }
+        }
+    </script>
+</body>
+</html>

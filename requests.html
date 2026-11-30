@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Requests - MAO CareHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="mao.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+            </div>
+            <ul class="nav-links">
+                <li><a href="home.html"><i class="fa-solid fa-house"></i> Home</a></li>
+                <li><a href="pets.html"><i class="fa-solid fa-paw"></i> Pets</a></li>
+                <li><a href="seeds.html"><i class="fa-solid fa-seedling"></i> Supplies</a></li>
+                <li class="active"><a href="requests.html"><i class="fa-solid fa-clipboard-list"></i> Services</a></li>
+                <li><a href="profile.html"><i class="fa-solid fa-user"></i> Profile</a></li>
+                <li><a href="support.html"><i class="fa-solid fa-headset"></i> Support</a></li>
+            </ul>
+            <a href="index.html" class="logout-btn" onclick="logout()">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+            </a>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- Topbar -->
+            <header class="topbar">
+                <div></div> 
+                <div class="topbar-right">
+                    <div style="position: relative;">
+                        <i class="fa-solid fa-bell notification-icon" onclick="toggleNotifications()" id="notificationBell" style="position: relative; cursor: pointer;">
+                            <span id="notificationDot" style="display: none; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #e53e3e; border-radius: 50%; border: 1px solid white;"></span>
+                        </i>
+                        
+                        <div id="notificationDropdown" style="display: none; position: absolute; top: 40px; right: 0; width: 320px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid var(--border-color); z-index: 1000; overflow: hidden;">
+                            <div style="padding: 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
+                                <span style="font-weight: 700; font-family: 'Outfit'; color: var(--text-dark);">Notifications</span>
+                                <span id="markAllReadBtn" onclick="markAllAsRead()" style="font-size: 0.75rem; color: var(--primary-accent); cursor: pointer; font-weight: 600;">Mark all read</span>
+                            </div>
+                            <div id="notificationList" style="max-height: 300px; overflow-y: auto;">
+                                <div style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">Loading...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <a href="profile.html" class="user-profile-link">
+                        <span id="display-username">Loading...</span>
+                        <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Centered Request Form -->
+            <div class="request-wrapper">
+                <div class="card request-card">
+                    
+                    <div class="card-header request-header">
+                        <h2 class="card-title">Book a Service</h2>
+                        <p class="form-description">Select a service type below to request assistance from the MAO.</p>
+                    </div>
+
+                    <!-- 1. Service Category Tabs -->
+                    <div class="service-tabs">
+                        <div class="service-tab active" id="tab-pet" onclick="switchCategory('pet', this)">
+                            <i class="fa-solid fa-paw"></i> Pet Health Services
+                        </div>
+                        <div class="service-tab" id="tab-agri" onclick="switchCategory('agri', this)">
+                            <i class="fa-solid fa-seedling"></i> Agriculture Services
+                        </div>
+                    </div>
+
+                    <!-- 2. Interactive Service Grid (Pet) -->
+                    <div id="petServices" class="service-grid">
+                        <div class="service-option" onclick="selectService(this, 'Free Anti-Rabies Vaccination', 'pet', false, true)">
+                            <i class="fa-solid fa-syringe"></i><span>Anti-Rabies Vaccine</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, '5-in-1 Vaccine (DHPP)', 'pet', false, true)">
+                            <i class="fa-solid fa-shield-virus"></i><span>5-in-1 Vaccine</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Pet Deworming', 'pet', false, true)">
+                            <i class="fa-solid fa-pills"></i><span>Deworming</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Spay / Neuter Program', 'pet', false, true)">
+                            <i class="fa-solid fa-heart-pulse"></i><span>Spay / Neuter</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Free Basic Veterinary Checkup', 'pet')">
+                            <i class="fa-solid fa-stethoscope"></i><span>Basic Checkup</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Health Certificate Issuance', 'pet', false, true)">
+                            <i class="fa-solid fa-file-medical"></i><span>Health Certificate</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Consultation for Sick Pets', 'pet')">
+                            <i class="fa-solid fa-user-doctor"></i><span>Sick Pet Consult</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Pet Nutrition & Diet Planning', 'pet')">
+                            <i class="fa-solid fa-bowl-food"></i><span>Diet Planning</span>
+                        </div>
+                    </div>
+
+                    <!-- 2. Interactive Service Grid (Agri) -->
+                    <div id="agriServices" class="service-grid" style="display: none;">
+                        <div class="service-option" onclick="selectService(this, 'Request Seeds', 'agri', true, false, 'seeds')">
+                            <i class="fa-solid fa-wheat-awn"></i><span>Request Seeds</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Request Trees', 'agri', true, false, 'trees')">
+                            <i class="fa-solid fa-tree"></i><span>Request Trees</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Request Fingerlings', 'agri', true, false, 'fingerlings')">
+                            <i class="fa-solid fa-fish"></i><span>Request Fingerlings</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Request Fertilizers & Pesticides', 'agri', true, false, 'chem')">
+                            <i class="fa-solid fa-flask"></i><span>Fertilizers & Pesticides</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Soil Testing & Analysis', 'agri')">
+                            <i class="fa-solid fa-flask-vial"></i><span>Soil Testing</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Agricultural Technician Visit', 'agri')">
+                            <i class="fa-solid fa-tractor"></i><span>Tech Visit</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Pest Control Advisory', 'agri')">
+                            <i class="fa-solid fa-spray-can"></i><span>Pest Control</span>
+                        </div>
+                        <div class="service-option" onclick="selectService(this, 'Seed Planting Consultation', 'agri')">
+                            <i class="fa-solid fa-hand-holding-droplet"></i><span>Seed Consult</span>
+                        </div>
+                    </div>
+
+                    <!-- 3. Dynamic Info Banner -->
+                    <div id="dynamicBanner" class="info-banner">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <span id="bannerText">Select a service above to see instructions.</span>
+                    </div>
+
+                    <!-- 4a. Pet Selection -->
+                    <div class="form-group" id="petSelectionGroup" style="display: none;">
+                        <label>Select Pet(s) for this Service</label>
+                        <div class="pet-selector" id="petList"></div>
+                    </div>
+
+                    <!-- 4b. Supplies Form -->
+                    <div class="form-group" id="supplyFormGroup" style="display: none;">
+                        <label>Select Item</label>
+                        <div class="form-row" style="margin-bottom: 15px;">
+                            <div class="form-group" id="categoryWrapper" style="flex: 1;">
+                                <select id="supplyCategory" onchange="updateSupplyItemsFromDropdown()" style="padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; width: 100%; font-family: inherit; outline: none;"></select>
+                            </div>
+                            <div class="form-group" style="flex: 1;">
+                                <select id="supplyItem" style="padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; width: 100%; font-family: inherit; outline: none;"></select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group" style="flex: 1;">
+                                <input type="number" id="supplyQuantity" placeholder="Quantity" min="1" style="padding: 12px; border: 1px solid var(--border-color); border-radius: 10px; width: 100%; outline: none;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Document Upload -->
+                    <div class="form-group" id="docUploadGroup" style="display: none;">
+                        <label>Upload Required Document</label>
+                        <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">Please attach a Barangay Certificate, Farm Land Title, or any proof of agricultural activity.</p>
+                        <div class="file-input-wrapper">
+                            <span class="file-input-btn" id="docFileLabel">📄 Click to Upload Document (PDF, JPG, PNG)</span>
+                            <input type="file" id="requestDoc" accept=".pdf, image/*" onchange="previewRequestDoc(event)">
+                        </div>
+                    </div>
+
+                    <!-- 5. Contact and Notes (Preferred Date removed — assigned by MAO staff) -->
+                    <div class="form-row">
+                        <div class="form-group" style="flex: 1;">
+                            <label>Contact Number</label>
+                            <input type="text" id="contactNumber" placeholder="09123456789">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Additional Notes</label>
+                        <textarea id="serviceNotes" rows="2" placeholder="Any specific instructions or concerns?"></textarea>
+                    </div>
+
+                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 15px;">
+                        <i class="fa-solid fa-circle-info"></i>
+                        The MAO office will contact you to schedule the exact date after reviewing your request.
+                    </p>
+
+                    <button class="btn-submit" onclick="submitRequest()">Submit Request</button>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Load mao.js for shared functions (supabaseClient, notifications, etc.) -->
+    <script src="mao.js"></script>
+
+        <!-- DEDICATED SCRIPT FOR REQUESTS PAGE -->
+    <script>
+        let currentCategory = 'pet';
+        let currentService = '';
+        let selectedPetsForRequest = [];
+        let isSupplyRequest = false; 
+        let isVetSupplyRequest = false;
+        let uploadedDocName = "";
+        let uploadedDocBase64 = "";
+        let currentUserId = null;
+        let currentSupplyType = ''; 
+
+        const supplyData = {
+            seeds: ["Rice (RC 222)", "Corn (Pioneer)", "Tomato (Hybrid)", "Eggplant", "Okra", "Pechay (Native)", "Squash (Suprema)", "String Beans (Pole)", "Cassava (Golden Yellow)"],
+            trees: ["Mango Sapling (Carabao)", "Cacao Seedling", "Coffee Seedling (Robusta)", "Calamansi Seedling", "Banana Sucker (Lakatan)", "Rambutan Seedling"],
+            fingerlings: ["Tilapia Fingerlings", "Bangus Fingerlings", "Hito (Catfish) Fingerlings", "Gourami Fingerlings"],
+            fertilizers: ["Urea (46-0-0)", "Complete (14-14-14)", "Ammonium Sulfate", "Organic Compost"],
+            pesticides: ["Cypermethrin", "Malathion", "Copper Fungicide", "Molluscicide"]
+        };
+
+        window.addEventListener('load', async () => {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.href = 'index.html'; return; }
+
+            currentUserId = session.user.id;
+
+            const { data: profile } = await supabaseClient
+                .from('users').select('full_name').eq('email', session.user.email).maybeSingle();
+            if (profile) document.getElementById('display-username').innerText = profile.full_name;
+
+            // Fetch pets on page load
+            loadPetsForRequest();
+        });
+
+        async function loadPetsForRequest() {
+            const petListContainer = document.getElementById('petList');
+            if(!petListContainer) return;
+            petListContainer.innerHTML = '<span style="color: var(--text-muted); font-size: 0.9rem;">Loading pets...</span>';
+
+            const { data: userData } = await supabaseClient
+                .from('users').select('user_id').eq('email', (await supabaseClient.auth.getSession()).data.session.user.email).maybeSingle();
+
+            if (!userData) {
+                petListContainer.innerHTML = '<span class="no-pets-msg">Could not find user profile.</span>';
+                return;
+            }
+
+            const { data: petsData } = await supabaseClient
+                .from('pets').select('*').eq('user_id', userData.user_id);
+
+            petListContainer.innerHTML = '';
+
+            if (!petsData || petsData.length === 0) {
+                petListContainer.innerHTML = '<span class="no-pets-msg"><i class="fa-solid fa-circle-exclamation"></i> You have no registered pets. Please add one in the Pets section.</span>';
+                return;
+            }
+
+            petsData.forEach(pet => {
+                const btn = document.createElement('div');
+                btn.className = 'pet-btn';
+                let iconClass = 'fa-dog'; 
+                if (pet.species === 'Cat') iconClass = 'fa-cat'; 
+                if (pet.species === 'Bird') iconClass = 'fa-dove';
+                btn.innerHTML = `<i class="fa-solid ${iconClass}"></i> ${pet.pet_name}`;
+                btn.dataset.petId = pet.pet_id;
+                btn.onclick = () => togglePetSelectionUI(pet, btn);
+                petListContainer.appendChild(btn);
+            });
+        }
+
+        window.switchCategory = function(category, element) {
+            currentCategory = category;
+            document.querySelectorAll('.service-tab').forEach(tab => tab.classList.remove('active'));
+            element.classList.add('active');
+            
+            if (category === 'pet') {
+                document.getElementById('petServices').style.display = 'grid';
+                document.getElementById('agriServices').style.display = 'none';
+                document.getElementById('docUploadGroup').style.display = 'none';
+            } else {
+                document.getElementById('petServices').style.display = 'none';
+                document.getElementById('agriServices').style.display = 'grid';
+                document.getElementById('docUploadGroup').style.display = 'block';
+            }
+            resetRequestForm();
+        }
+
+        window.selectService = function(element, serviceName, category, isSupply = false, isVet = false, supplyType = 'seeds') {
+            document.querySelectorAll('.service-option').forEach(opt => opt.classList.remove('selected'));
+            element.classList.add('selected');
+            currentService = serviceName; 
+            isSupplyRequest = isSupply; 
+            isVetSupplyRequest = isVet;
+            currentSupplyType = supplyType; 
+
+            const banner = document.getElementById('dynamicBanner');
+            const bannerText = document.getElementById('bannerText');
+            const petGroup = document.getElementById('petSelectionGroup');
+            const supplyGroup = document.getElementById('supplyFormGroup');
+            
+            const categoryWrapper = document.getElementById('categoryWrapper');
+            const supplyCategorySelect = document.getElementById('supplyCategory');
+
+            petGroup.style.display = 'none'; supplyGroup.style.display = 'none';
+            selectedPetsForRequest = []; 
+            document.querySelectorAll('.pet-btn').forEach(b => b.classList.remove('selected'));
+
+            if (category === 'pet') {
+                banner.className = 'info-banner banner-blue';
+                bannerText.innerHTML = `<strong>House-to-House Service:</strong> Our MAO team will visit your barangay.`;
+                petGroup.style.display = 'block'; // THIS SHOWS THE PET LIST
+            } else {
+                banner.className = 'info-banner banner-green';
+                bannerText.innerHTML = `<strong>Office Visit Required:</strong> Please proceed to the MAO Office.`;
+                
+                if (isSupplyRequest) {
+                    supplyGroup.style.display = 'block';
+                    
+                    if (supplyType === 'chem') {
+                        categoryWrapper.style.display = 'block';
+                        supplyCategorySelect.innerHTML = `
+                            <option value="fertilizers">Fertilizers</option>
+                            <option value="pesticides">Pesticides</option>
+                        `;
+                        updateSupplyItemsFromDropdown();
+                    } else {
+                        categoryWrapper.style.display = 'none';
+                        supplyCategorySelect.innerHTML = ''; 
+                        updateSupplyItems(supplyType);
+                    }
+                }
+            }
+        }
+
+        window.updateSupplyItemsFromDropdown = function() {
+            const selectedCategory = document.getElementById('supplyCategory').value;
+            updateSupplyItems(selectedCategory);
+        }
+
+        window.updateSupplyItems = function(categoryKey) {
+            const itemSelect = document.getElementById('supplyItem');
+            itemSelect.innerHTML = '';
+            
+            if (supplyData[categoryKey]) {
+                supplyData[categoryKey].forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item; option.innerText = item; itemSelect.appendChild(option);
+                });
+            }
+        }
+
+        window.previewRequestDoc = function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                uploadedDocName = file.name;
+                const label = document.getElementById('docFileLabel');
+                label.innerHTML = `✅ ${file.name}`;
+
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    uploadedDocBase64 = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // selectedPetsForRequest holds full pet rows (pet_id, pet_name, species, ...)
+        function togglePetSelectionUI(pet, btnElement) {
+            if (selectedPetsForRequest.some(p => p.pet_id === pet.pet_id)) {
+                selectedPetsForRequest = selectedPetsForRequest.filter(p => p.pet_id !== pet.pet_id);
+                btnElement.classList.remove('selected');
+            } else {
+                selectedPetsForRequest.push(pet);
+                btnElement.classList.add('selected');
+            }
+        }
+
+        function resetRequestForm() {
+            if(!document.getElementById('contactNumber')) return; 
+            document.getElementById('contactNumber').value = '';
+            document.getElementById('serviceNotes').value = '';
+            document.getElementById('supplyQuantity').value = ''; 
+            document.getElementById('requestDoc').value = '';
+            document.getElementById('docFileLabel').innerHTML = "📄 Click to Upload Document (PDF, JPG, PNG)";
+            uploadedDocName = ""; uploadedDocBase64 = ""; selectedPetsForRequest = []; currentService = ''; isSupplyRequest = false; isVetSupplyRequest = false; currentSupplyType = '';
+            document.querySelectorAll('.pet-btn').forEach(b => b.classList.remove('selected'));
+            document.querySelectorAll('.service-option').forEach(opt => opt.classList.remove('selected'));
+            document.getElementById('petSelectionGroup').style.display = 'none'; document.getElementById('supplyFormGroup').style.display = 'none';
+            
+            const categoryWrapper = document.getElementById('categoryWrapper');
+            categoryWrapper.style.display = 'block'; 
+            document.getElementById('supplyCategory').innerHTML = '';
+            document.getElementById('supplyItem').innerHTML = '';
+            
+            document.getElementById('dynamicBanner').className = 'info-banner';
+            document.getElementById('bannerText').innerText = 'Select a service above to see instructions.';
+        }
+
+        window.submitRequest = async function() {
+            const contact = document.getElementById('contactNumber').value;
+            const notes = document.getElementById('serviceNotes').value;
+
+            if (!currentService) { showToast("Please select a service first.", "error"); return; }
+            if (!contact || contact.trim() === '') { showToast("Please enter your contact number so we can reach you to schedule.", "error"); return; }
+            if (currentCategory === 'pet' && selectedPetsForRequest.length === 0) { showToast("Please select at least one pet.", "error"); return; }
+
+            let tableName = currentCategory === 'pet' ? 'vaccination_requests' : 'agricultural_applications';
+            let rowsToInsert = [];
+
+            if (currentCategory === 'pet') {
+                // One request row per selected pet, linked by pet_id
+                rowsToInsert = selectedPetsForRequest.map(pet => ({
+                    user_id: currentUserId,
+                    pet_id: pet.pet_id,
+                    pet_name: pet.pet_name,
+                    pet_type: pet.species || 'Unknown',
+                    breed: pet.breed || 'Unknown',
+                    pet_age: parseInt(pet.age) || 1,
+                    sex: pet.sex || 'Unknown',
+                    vaccine_requested: currentService,
+                    status: 'Pending',
+                    remarks: 'Contact: ' + contact + ' | Notes: ' + notes
+                }));
+            } else {
+                const itemText = document.getElementById('supplyItem').value;
+                const qty = document.getElementById('supplyQuantity').value;
+                
+                let formattedCategory = "";
+                if (currentSupplyType === 'chem') {
+                    const chemType = document.getElementById('supplyCategory').value;
+                    formattedCategory = chemType.charAt(0).toUpperCase() + chemType.slice(1);
+                } else if (currentSupplyType === 'seeds') {
+                    formattedCategory = "Seeds";
+                } else if (currentSupplyType === 'trees') {
+                    formattedCategory = "Trees";
+                } else if (currentSupplyType === 'fingerlings') {
+                    formattedCategory = "Fingerlings";
+                }
+
+                rowsToInsert = [{
+                    user_id: currentUserId,
+                    assistance_type: formattedCategory, 
+                    description: itemText, 
+                    quantity: qty || 1,
+                    supporting_document: uploadedDocBase64 || 'none.pdf',
+                    status: 'Pending',
+                    remarks: notes || 'No additional notes.' 
+                }];
+            }
+
+            const { error } = await supabaseClient.from(tableName).insert(rowsToInsert);
+
+            if (error) {
+                showToast("Error saving request: " + error.message, "error");
+            } else {
+                showToast(rowsToInsert.length > 1 ? `${rowsToInsert.length} requests submitted successfully!` : `Request Submitted Successfully!`, "success");
+                resetRequestForm();
+            }
+        }
+    </script>
+    
+    <!-- FLOATING AI CHAT WIDGET -->
+<style>
+    .chat-widget-btn {
+        position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px;
+        background: var(--primary-accent, #4a90e2); color: white; border-radius: 50%;
+        display: flex; justify-content: center; align-items: center; font-size: 1.8rem;
+        cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 9998;
+        transition: transform 0.2s;
+    }
+    .chat-widget-btn:hover { transform: scale(1.05); }
+    
+    .chat-widget-window {
+        position: fixed; bottom: 100px; right: 30px; width: 350px; height: 500px;
+        background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        display: none; flex-direction: column; overflow: hidden; z-index: 9999;
+        border: 1px solid #e2e8f0;
+    }
+    .chat-widget-window.active { display: flex; }
+    .chat-widget-header {
+        background: var(--primary-dark, #122a15); color: white; padding: 15px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-widget-header h4 { margin: 0; font-family: 'Outfit', sans-serif; font-size: 1rem; }
+    .chat-widget-header i.close-widget { cursor: pointer; color: #a0aec0; }
+    
+    .chat-widget-body {
+        flex: 1; padding: 15px; overflow-y: auto; background: #f8fafc;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-widget-msg { padding: 10px 14px; border-radius: 12px; font-size: 0.85rem; max-width: 85%; line-height: 1.4; }
+    .chat-widget-msg.user { align-self: flex-end; background: var(--primary-accent, #4a90e2); color: white; border-bottom-right-radius: 2px; }
+    .chat-widget-msg.bot { align-self: flex-start; background: white; color: #1a202c; border: 1px solid #e2e8f0; border-bottom-left-radius: 2px; }
+    
+    .chat-widget-input {
+        padding: 10px; background: white; border-top: 1px solid #e2e8f0; display: flex; gap: 8px;
+    }
+    .chat-widget-input input {
+        flex: 1; padding: 10px; border: 1px solid #e2e8f0; border-radius: 20px; outline: none; font-family: inherit; font-size: 0.85rem;
+    }
+    .chat-widget-input button {
+        background: var(--primary-accent, #4a90e2); color: white; border: none; width: 38px; height: 38px;
+        border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    }
+</style>
+
+<div class="chat-widget-btn" onclick="toggleChatWidget()">
+    <i class="fa-solid fa-robot"></i>
+</div>
+
+<div class="chat-widget-window" id="chatWidgetWindow">
+    <div class="chat-widget-header">
+        <h4><i class="fa-solid fa-robot"></i> AI Assistant</h4>
+        <i class="fa-solid fa-xmark close-widget" onclick="toggleChatWidget()"></i>
+    </div>
+    <div class="chat-widget-body" id="chatWidgetBody">
+        <div class="chat-widget-msg bot">Hello! How can I help you with your pets or agricultural needs today?</div>
+    </div>
+    <div class="chat-widget-input">
+        <input type="text" id="chatWidgetInput" placeholder="Type a message..." onkeypress="handleWidgetEnter(event)">
+        <button onclick="sendWidgetMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+    window.toggleChatWidget = function() {
+        document.getElementById('chatWidgetWindow').classList.toggle('active');
+    }
+
+    window.handleWidgetEnter = function(e) {
+        if (e.key === 'Enter') sendWidgetMessage();
+    }
+
+    window.sendWidgetMessage = async function() {
+        const input = document.getElementById('chatWidgetInput');
+        const text = input.value.trim();
+        if (text === '') return;
+
+        const body = document.getElementById('chatWidgetBody');
+
+        const userMsg = document.createElement('div');
+        userMsg.className = 'chat-widget-msg user';
+        userMsg.innerText = text;
+        body.appendChild(userMsg);
+        input.value = '';
+        body.scrollTop = body.scrollHeight;
+
+        const typingMsg = document.createElement('div');
+        typingMsg.className = 'chat-widget-msg bot';
+        typingMsg.innerHTML = '<i class="fa-solid fa-ellipsis fa-fade"></i> Thinking...';
+        body.appendChild(typingMsg);
+        body.scrollTop = body.scrollHeight;
+
+        try {
+            const response = await fetch('http://localhost:3000/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            const data = await response.json();
+            
+            body.removeChild(typingMsg);
+            const botMsg = document.createElement('div');
+            botMsg.className = 'chat-widget-msg bot';
+            botMsg.innerHTML = (data.reply || "Sorry, I couldn't understand that.").replace(/\n/g, '<br>');
+            body.appendChild(botMsg);
+            body.scrollTop = body.scrollHeight;
+        } catch (error) {
+            body.removeChild(typingMsg);
+            const errMsg = document.createElement('div');
+            errMsg.className = 'chat-widget-msg bot';
+            errMsg.style.color = '#e53e3e';
+            errMsg.innerText = "Error: Could not connect to the AI service.";
+            body.appendChild(errMsg);
+            body.scrollTop = body.scrollHeight;
+        }
+    }
+</script>
+</body>
+</html>

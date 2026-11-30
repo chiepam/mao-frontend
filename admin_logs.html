@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Logs - MAO Admin</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="admin.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="admin-body">
+
+    <!-- NEW TOP NAVBAR -->
+    <aside class="admin-sidebar" id="dynamicNavbar">
+        <!-- Left: Logo -->
+        <div class="sidebar-brand">
+            <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+        </div>
+
+        <!-- Center: Navigation Links -->
+        <ul class="admin-nav" id="navLinks">
+            <!-- Will be populated by JS -->
+            <li><a href="#"><i class="fa-solid fa-circle-notch fa-spin"></i></a></li>
+        </ul>
+
+        <!-- Right: Profile Dropdown -->
+        <div class="profile-dropdown-container" style="justify-self: end; position: relative;">
+            <button onclick="toggleProfileDropdown()" style="background: transparent; border: none; display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                <span id="topbarRole" style="font-weight: 700; color: #1a202c; font-size: 1.1rem;">Admin</span>
+                <div style="width: 45px; height: 45px; background: #1a202c; color: white; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 1.2rem;">
+                    <i class="fa-solid fa-user"></i>
+                </div>
+            </button>
+            
+            <!-- Dropdown Menu -->
+            <div id="profileDropdownMenu" style="display: none; position: absolute; top: 60px; right: 0; background: white; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 200px; z-index: 9999; overflow: hidden;">
+                <a href="#" style="display: block; padding: 12px 15px; text-decoration: none; color: #4a5568; font-size: 0.9rem; border-bottom: 1px solid #f1f5f9;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='white'">Switch Account</a>
+                <a href="index.html" onclick="logout(event)" style="display: block; padding: 12px 15px; text-decoration: none; color: #e53e3e; font-size: 0.9rem; font-weight: 600;" onmouseover="this.style.background='#fff5f5'" onmouseout="this.style.background='white'">Log Out</a>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="admin-main">
+        <header class="admin-topbar">
+            <h1>System Activity Logs</h1>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <!-- Notification bell could be here if needed -->
+            </div>
+        </header>
+
+        <div class="admin-content">
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Recent System Activity</h3>
+                    <button class="btn-refresh" style="background: #4a90e2; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600;" onclick="loadLogs()"><i class="fa-solid fa-rotate-right"></i> Refresh</button>
+                </div>
+                <div id="logsContainer" style="padding: 20px;">
+                    <p style="text-align: center; color: #718096;">Loading logs...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const supabaseClient = supabase.createClient(
+            'https://royhfoitjlwucfaffsny.supabase.co', 
+            'sb_publishable_PFShQDwJJldO64PUd3anOA_wCOuPOyn'
+        );
+
+        // --- 1. DYNAMIC NAVBAR LOGIC ---
+        window.addEventListener('load', async () => {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.href = 'index.html'; return; }
+
+            const { data: userData } = await supabaseClient.from('users').select('role').eq('email', session.user.email).maybeSingle();
+            const role = userData ? userData.role : 'Staff'; 
+
+            const nav = document.getElementById('navLinks');
+            const topbarRole = document.getElementById('topbarRole');
+
+            topbarRole.innerText = role === 'Admin' ? 'Admin' : 'Staff';
+
+            if (role === 'Admin') {
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_support.html') ? 'active' : ''}">
+                        <a href="admin_support.html"><i class="fa-solid fa-headset"></i><span>Tickets</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_logs.html') ? 'active' : ''}">
+                        <a href="admin_logs.html"><i class="fa-solid fa-list-ul"></i><span>Logs</span></a>
+                    </li>
+                `;
+            } else {
+                nav.innerHTML = `
+                    <li class="${window.location.pathname.includes('admin.html') ? 'active' : ''}">
+                        <a href="admin.html"><i class="fa-solid fa-chart-pie"></i><span>Dashboard</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('resi.html') ? 'active' : ''}">
+                        <a href="resi.html"><i class="fa-solid fa-users"></i><span>Residents</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('inven.html') ? 'active' : ''}">
+                        <a href="inven.html"><i class="fa-solid fa-box"></i><span>Inventory</span></a>
+                    </li>
+                    <li class="${window.location.pathname.includes('admin_requests.html') ? 'active' : ''}">
+                        <a href="admin_requests.html"><i class="fa-solid fa-clipboard-list"></i><span>Requests</span></a>
+                    </li>
+                `;
+            }
+            
+            loadLogs();
+        });
+
+        window.toggleProfileDropdown = function() {
+            const dropdown = document.getElementById('profileDropdownMenu');
+            dropdown.style.display = dropdown.style.display === 'none' ? 'block' : 'none';
+        }
+
+        document.addEventListener('click', function(event) {
+            const dropdown = document.getElementById('profileDropdownMenu');
+            const button = event.target.closest('button');
+            if (!button && dropdown && dropdown.style.display === 'block') {
+                dropdown.style.display = 'none';
+            }
+        });
+
+        // --- 2. LOAD LOGS LOGIC ---
+        async function loadLogs() {
+            const container = document.getElementById('logsContainer');
+            container.innerHTML = '<p style="text-align: center; color: #718096;">Loading...</p>';
+
+            let logs = [];
+
+            // 1. Get recent vaccination requests
+            const { data: vax } = await supabaseClient.from('vaccination_requests').select('*, users(full_name)').order('submitted_at', { ascending: false }).limit(5);
+            if (vax) {
+                vax.forEach(v => logs.push({
+                    time: new Date(v.submitted_at || v.created_at), type: 'Vaccination Request', 
+                    desc: `${v.users?.full_name || 'A resident'} submitted a request for ${v.pet_name}.`,
+                    icon: 'fa-syringe', color: '#4a90e2'
+                }));
+            }
+
+            // 2. Get recent agricultural requests
+            const { data: agri } = await supabaseClient.from('agricultural_applications').select('*, users(full_name)').order('created_at', { ascending: false }).limit(5);
+            if (agri) {
+                agri.forEach(a => logs.push({
+                    time: new Date(a.created_at), type: 'Agri Application', 
+                    desc: `${a.users?.full_name || 'A resident'} applied for ${a.assistance_type}.`,
+                    icon: 'fa-seedling', color: '#38a169'
+                }));
+            }
+
+            // 3. Get recent support tickets
+            const { data: tickets } = await supabaseClient.from('support_tickets').select('*').order('created_at', { ascending: false }).limit(5);
+            if (tickets) {
+                tickets.forEach(t => logs.push({
+                    time: new Date(t.created_at), type: 'Support Ticket', 
+                    desc: `Ticket #${t.reference_number} submitted: ${t.subject.replace(/\[GUEST:.*?\]/, '').trim()}`,
+                    icon: 'fa-headset', color: '#d69e2e'
+                }));
+            }
+
+            // Sort all logs by time
+            logs.sort((a, b) => b.time - a.time);
+
+            if (logs.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #718096;">No recent activity found.</p>';
+                return;
+            }
+
+            container.innerHTML = '';
+            logs.forEach(log => {
+                const el = document.createElement('div');
+                el.style.cssText = 'display: flex; gap: 15px; padding: 15px; border-bottom: 1px solid #e2e8f0; align-items: flex-start;';
+                el.innerHTML = `
+                    <div style="width: 40px; height: 40px; border-radius: 8px; background: ${log.color}15; color: ${log.color}; display: flex; justify-content: center; align-items: center; flex-shrink: 0;">
+                        <i class="fa-solid ${log.icon}"></i>
+                    </div>
+                    <div style="flex: 1;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                            <span style="font-weight: 700; color: #1a202c; font-size: 0.9rem;">${log.type}</span>
+                            <span style="font-size: 0.75rem; color: #a0aec0;">${log.time.toLocaleString()}</span>
+                        </div>
+                        <p style="margin: 0; font-size: 0.85rem; color: #4a5568;">${log.desc}</p>
+                    </div>
+                `;
+                container.appendChild(el);
+            });
+        }
+    </script>
+</body>
+</html>

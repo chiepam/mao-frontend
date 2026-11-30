@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Technical Support - MAO CareHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="mao.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <style>
+        /* Custom FAQ Styles */
+        .faq-item {
+            border-bottom: 1px solid var(--border-color);
+            padding: 15px 0;
+        }
+        .faq-item:last-child {
+            border-bottom: none;
+        }
+        .faq-question {
+            font-weight: 700;
+            color: var(--text-dark);
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.95rem;
+        }
+        .faq-question i {
+            color: var(--primary-accent);
+            transition: 0.3s;
+        }
+        .faq-answer {
+            display: none;
+            margin-top: 10px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            padding-right: 20px;
+        }
+        .faq-item.active .faq-answer {
+            display: block;
+        }
+        .faq-item.active .faq-question i {
+            transform: rotate(180deg);
+        }
+
+        /* Modal Styles for Viewing Tickets */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.5);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 900px;
+            max-height: 90vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);
+        }
+        .close-btn {
+            position: absolute;
+            top: 15px; right: 20px;
+            font-size: 1.5rem; cursor: pointer; color: #a0aec0;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+            </div>
+            <ul class="nav-links">
+                <li><a href="home.html"><i class="fa-solid fa-house"></i> Home</a></li>
+                <li><a href="pets.html"><i class="fa-solid fa-paw"></i> Pets</a></li>
+                <li><a href="seeds.html"><i class="fa-solid fa-seedling"></i> Supplies</a></li>
+                <li><a href="requests.html"><i class="fa-solid fa-clipboard-list"></i> Services</a></li>
+                <li><a href="profile.html"><i class="fa-solid fa-user"></i> Profile</a></li>
+                <li><a href="support.html"><i class="fa-solid fa-headset"></i> Support</a></li>
+
+            </ul>
+            <a href="index.html" class="logout-btn" onclick="logout()">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+            </a>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- Topbar -->
+            <header class="topbar">
+                <h2 class="card-title" style="font-size: 1.5rem;">Technical Support</h2>
+                <div class="topbar-right" style="display: flex; align-items: center; gap: 15px;">
+                    
+                    <!-- New Button to open View Tickets Modal -->
+                    <button onclick="openViewTicketsModal()" style="background: var(--primary-dark); color: white; border: none; padding: 8px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 0.85rem;">
+                        <i class="fa-solid fa-ticket"></i> View My Tickets
+                    </button>
+
+                    <div style="position: relative;">
+                        <i class="fa-solid fa-bell notification-icon" onclick="toggleNotifications()" id="notificationBell" style="position: relative; cursor: pointer;">
+                            <span id="notificationDot" style="display: none; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #e53e3e; border-radius: 50%; border: 1px solid white;"></span>
+                        </i>
+                        <div id="notificationDropdown" style="display: none; position: absolute; top: 40px; right: 0; width: 320px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid var(--border-color); z-index: 1000; overflow: hidden;">
+                            <div style="padding: 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
+                                <span style="font-weight: 700; font-family: 'Outfit'; color: var(--text-dark);">Notifications</span>
+                                <span id="markAllReadBtn" onclick="markAllAsRead()" style="font-size: 0.75rem; color: var(--primary-accent); cursor: pointer; font-weight: 600;">Mark all read</span>
+                            </div>
+                            <div id="notificationList" style="max-height: 300px; overflow-y: auto;">
+                                <div style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">Loading...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <a href="profile.html" class="user-profile-link">
+                        <span id="display-username">Loading...</span>
+                        <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Main Dashboard Area -->
+            <div class="content-area">
+                
+                <!-- Centered Container -->
+                <div style="max-width: 800px; margin: 0 auto;">
+                    
+                    <!-- Submit Ticket Form -->
+                    <div class="card" style="margin-bottom: 25px;">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-paper-plane" style="color: var(--primary-accent); margin-right: 8px;"></i> Submit a Ticket</h3>
+                        </div>
+                        
+                        <div class="input-group">
+                            <label>Concern Category</label>
+                            <select id="ticketCategory" class="filter-select" style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; font-family: inherit;">
+                                <option value="Forgot Password">Forgot Password / Login Issue</option>
+                                <option value="Account Access">Account Access Problem</option>
+                                <option value="System Error">System Error / Bug</option>
+                                <option value="Malfunctioning Feature">Malfunctioning Feature</option>
+                                <option value="Other">Other Concerns</option>
+                            </select>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Subject / Title</label>
+                            <input type="text" id="ticketSubject" placeholder="Brief summary of the issue..." style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; outline: none;">
+                        </div>
+
+                        <div class="input-group">
+                            <label>Detailed Description</label>
+                            <textarea id="ticketDescription" rows="5" placeholder="Please describe what happened, what you were trying to do, and any error messages you saw..." style="width: 100%; padding: 12px; border: 1px solid var(--border-color); border-radius: 8px; outline: none; font-family: inherit; resize: vertical;"></textarea>
+                        </div>
+
+                        <div class="input-group">
+                            <label>Attachment (Screenshot / File)</label>
+                            <div class="file-input-wrapper" style="margin-top: 5px;">
+                                <span class="file-input-btn" id="ticketFileLabel">📎 Attach Screenshot</span>
+                                <input type="file" id="ticketAttachment" accept="image/*" onchange="previewTicketFile(event)">
+                            </div>
+                        </div>
+
+                        <button class="btn-submit" onclick="submitTicket()" style="margin-top: 10px;">Submit Ticket</button>
+                    </div>
+
+                    <!-- FAQ Section -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title"><i class="fa-solid fa-circle-question" style="color: #d69e2e; margin-right: 8px;"></i> Frequently Asked Questions</h3>
+                        </div>
+                        <div style="padding-top: 10px;">
+                            <div class="faq-item">
+                                <div class="faq-question" onclick="toggleFaq(this)">
+                                    How long does it take to resolve a ticket?
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </div>
+                                <div class="faq-answer">
+                                    Our MAO support team typically reviews and responds to tickets within 24-48 hours during regular business days. You will receive a notification in the app once your ticket has been updated.
+                                </div>
+                            </div>
+                            <div class="faq-item">
+                                <div class="faq-question" onclick="toggleFaq(this)">
+                                    I forgot my password. What should I do?
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </div>
+                                <div class="faq-answer">
+                                    Please submit a ticket under "Forgot Password / Login Issue". Include your registered email address in the description, and our team will assist you in resetting your credentials securely.
+                                </div>
+                            </div>
+                            <div class="faq-item">
+                                <div class="faq-question" onclick="toggleFaq(this)">
+                                    Why is my pet profile not updating?
+                                    <i class="fa-solid fa-chevron-down"></i>
+                                </div>
+                                <div class="faq-answer">
+                                    Vaccination updates are processed manually by the admin. Once your requested service is marked as "Completed" by the MAO staff, your pet's vaccination status will automatically update on the Pets page.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: VIEW MY TICKETS                   -->
+    <!-- ========================================== -->
+    <div id="myTicketsModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="document.getElementById('myTicketsModal').style.display = 'none'">&times;</span>
+            <h2 style="font-family: 'Outfit'; color: var(--primary-dark); margin-bottom: 20px;"><i class="fa-solid fa-ticket" style="color: var(--primary-accent);"></i> My Support Tickets</h2>
+            
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left;">
+                    <thead>
+                        <tr style="border-bottom: 2px solid var(--border-color);">
+                            <th style="padding: 12px; color: var(--text-muted); font-size: 0.85rem;">Ref No.</th>
+                            <th style="padding: 12px; color: var(--text-muted); font-size: 0.85rem;">Date</th>
+                            <th style="padding: 12px; color: var(--text-muted); font-size: 0.85rem;">Subject</th>
+                            <th style="padding: 12px; color: var(--text-muted); font-size: 0.85rem;">Status</th>
+                            <th style="padding: 12px; color: var(--text-muted); font-size: 0.85rem;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="myTicketsTableBody">
+                        <tr><td colspan="5" style="text-align: center; padding: 20px;">Loading tickets...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: VIEW TICKET DETAILS               -->
+    <!-- ========================================== -->
+    <div id="viewTicketModal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <span class="close-btn" onclick="document.getElementById('viewTicketModal').style.display = 'none'">&times;</span>
+            <h2 style="font-family: 'Outfit'; color: var(--primary-dark); margin-bottom: 5px;" id="modalTicketRef">Ticket #</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;" id="modalTicketDate">Submitted on...</p>
+            
+            <div style="background: #f8fafc; border-radius: 8px; padding: 15px; margin-bottom: 20px; border-left: 4px solid #4a90e2;">
+                <h4 style="margin: 0 0 5px 0; color: var(--text-dark);" id="modalTicketSubject">Subject</h4>
+                <p style="margin: 0; font-size: 0.85rem; color: var(--primary-accent); font-weight: bold;" id="modalTicketCategory">Category</p>
+                <p style="margin-top: 10px; font-size: 0.9rem; color: var(--text-dark); line-height: 1.5;" id="modalTicketDesc">Description...</p>
+                <div id="modalTicketAttachment" style="margin-top: 10px;"></div>
+            </div>
+
+            <div style="background: #f0fff4; border-radius: 8px; padding: 15px; border-left: 4px solid #38a169;">
+                <h4 style="margin: 0 0 5px 0; color: #276749;"><i class="fa-solid fa-reply"></i> Admin Response</h4>
+                <p style="margin: 0; font-size: 0.9rem; color: #2f855a;" id="modalTicketResponse">Waiting for admin response...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load mao.js for general functions -->
+    <script src="mao.js"></script>
+    
+    <!-- Dedicated Support Script -->
+    <script>
+        let ticketAttachmentBase64 = "";
+
+        window.previewTicketFile = function(event) {
+            const file = event.target.files[0];
+            if (file) {
+                document.getElementById('ticketFileLabel').innerHTML = `✅ ${file.name}`;
+                const reader = new FileReader();
+                reader.onload = function(e) { ticketAttachmentBase64 = e.target.result; };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Open the View Tickets Modal and Load Data
+        window.openViewTicketsModal = function() {
+            document.getElementById('myTicketsModal').style.display = 'flex';
+            loadMyTickets();
+        }
+
+        window.submitTicket = async function() {
+            const category = document.getElementById('ticketCategory').value;
+            const subject = document.getElementById('ticketSubject').value.trim();
+            const description = document.getElementById('ticketDescription').value.trim();
+
+            if (!subject || !description) { showToast("Please fill in the Subject and Description.", "error"); return; }
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { showToast("You must be logged in.", "error"); return; }
+
+            const refNumber = 'TCK-' + Math.floor(10000 + Math.random() * 90000);
+
+            const { error } = await supabaseClient.from('support_tickets').insert([{
+                user_id: session.user.id,
+                reference_number: refNumber,
+                category: category,
+                subject: subject,
+                description: description,
+                attachment_url: ticketAttachmentBase64 || null,
+                status: 'Open'
+            }]);
+
+            if (error) {
+                showToast("Error submitting ticket: " + error.message, "error");
+            } else {
+                showToast(`Ticket Submitted Successfully! Ref: ${refNumber}`, "success");
+                document.getElementById('ticketSubject').value = '';
+                document.getElementById('ticketDescription').value = '';
+                document.getElementById('ticketAttachment').value = '';
+                document.getElementById('ticketFileLabel').innerHTML = '📎 Attach Screenshot';
+                ticketAttachmentBase64 = "";
+            }
+        }
+
+        window.loadMyTickets = async function() {
+            const tbody = document.getElementById('myTicketsTableBody');
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px;">Loading...</td></tr>';
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) return;
+
+            const { data, error } = await supabaseClient.from('support_tickets')
+                .select('*')
+                .eq('user_id', session.user.id)
+                .order('created_at', { ascending: false });
+
+            tbody.innerHTML = '';
+
+            if (error || !data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 20px; color: var(--text-muted);">You have not submitted any tickets yet.</td></tr>';
+                return;
+            }
+
+            data.forEach(ticket => {
+                const tr = document.createElement('tr');
+                tr.style.borderBottom = '1px solid var(--border-color)';
+                
+                let statusColor = '#d69e2e'; // Open
+                if (ticket.status === 'Resolved') statusColor = '#38a169';
+                if (ticket.status === 'In Progress') statusColor = '#3182ce';
+
+                tr.innerHTML = `
+                    <td style="padding: 12px; font-weight: 600; font-size: 0.85rem;">${ticket.reference_number}</td>
+                    <td style="padding: 12px; font-size: 0.85rem;">${new Date(ticket.created_at).toLocaleDateString()}</td>
+                    <td style="padding: 12px; font-size: 0.9rem;">${ticket.subject}</td>
+                    <td style="padding: 12px;"><span style="background: ${statusColor}20; color: ${statusColor}; padding: 4px 8px; border-radius: 6px; font-weight: 600; font-size: 0.8rem;">${ticket.status}</span></td>
+                    <td style="padding: 12px;">
+                        <button onclick="viewTicket(${ticket.ticket_id})" style="background: #ebf8ff; color: #2b6cb0; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.8rem;">View</button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        window.viewTicket = async function(ticketId) {
+            // Hide the list modal
+            document.getElementById('myTicketsModal').style.display = 'none';
+
+            const { data: ticket } = await supabaseClient.from('support_tickets').select('*').eq('ticket_id', ticketId).single();
+            if (!ticket) return;
+
+            document.getElementById('modalTicketRef').innerText = `Ticket #${ticket.reference_number}`;
+            document.getElementById('modalTicketDate').innerText = `Submitted on: ${new Date(ticket.created_at).toLocaleString()}`;
+            document.getElementById('modalTicketSubject').innerText = ticket.subject;
+            document.getElementById('modalTicketCategory').innerText = ticket.category;
+            document.getElementById('modalTicketDesc').innerText = ticket.description;
+
+            const attachDiv = document.getElementById('modalTicketAttachment');
+            if (ticket.attachment_url) {
+                attachDiv.innerHTML = `<a href="${ticket.attachment_url}" target="_blank" style="font-size: 0.85rem; color: #4a90e2; font-weight: bold; text-decoration: underline;"><i class="fa-solid fa-paperclip"></i> View Attachment</a>`;
+            } else {
+                attachDiv.innerHTML = '';
+            }
+
+            const respEl = document.getElementById('modalTicketResponse');
+            if (ticket.admin_response) {
+                respEl.innerText = ticket.admin_response;
+                respEl.style.color = '#2f855a';
+            } else {
+                respEl.innerText = "Waiting for admin response...";
+                respEl.style.color = '#a0aec0';
+                respEl.style.fontStyle = 'italic';
+            }
+
+            // Show the details modal
+            document.getElementById('viewTicketModal').style.display = 'flex';
+        }
+
+        // FAQ Toggle Logic
+        window.toggleFaq = function(element) {
+            const item = element.parentElement;
+            item.classList.toggle('active');
+        }
+    </script>
+    <!-- FLOATING AI CHAT WIDGET -->
+<style>
+    .chat-widget-btn {
+        position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px;
+        background: var(--primary-accent, #4a90e2); color: white; border-radius: 50%;
+        display: flex; justify-content: center; align-items: center; font-size: 1.8rem;
+        cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 9998;
+        transition: transform 0.2s;
+    }
+    .chat-widget-btn:hover { transform: scale(1.05); }
+    
+    .chat-widget-window {
+        position: fixed; bottom: 100px; right: 30px; width: 350px; height: 500px;
+        background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        display: none; flex-direction: column; overflow: hidden; z-index: 9999;
+        border: 1px solid #e2e8f0;
+    }
+    .chat-widget-window.active { display: flex; }
+    .chat-widget-header {
+        background: var(--primary-dark, #122a15); color: white; padding: 15px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-widget-header h4 { margin: 0; font-family: 'Outfit', sans-serif; font-size: 1rem; }
+    .chat-widget-header i.close-widget { cursor: pointer; color: #a0aec0; }
+    
+    .chat-widget-body {
+        flex: 1; padding: 15px; overflow-y: auto; background: #f8fafc;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-widget-msg { padding: 10px 14px; border-radius: 12px; font-size: 0.85rem; max-width: 85%; line-height: 1.4; }
+    .chat-widget-msg.user { align-self: flex-end; background: var(--primary-accent, #4a90e2); color: white; border-bottom-right-radius: 2px; }
+    .chat-widget-msg.bot { align-self: flex-start; background: white; color: #1a202c; border: 1px solid #e2e8f0; border-bottom-left-radius: 2px; }
+    
+    .chat-widget-input {
+        padding: 10px; background: white; border-top: 1px solid #e2e8f0; display: flex; gap: 8px;
+    }
+    .chat-widget-input input {
+        flex: 1; padding: 10px; border: 1px solid #e2e8f0; border-radius: 20px; outline: none; font-family: inherit; font-size: 0.85rem;
+    }
+    .chat-widget-input button {
+        background: var(--primary-accent, #4a90e2); color: white; border: none; width: 38px; height: 38px;
+        border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    }
+</style>
+
+<div class="chat-widget-btn" onclick="toggleChatWidget()">
+    <i class="fa-solid fa-robot"></i>
+</div>
+
+<div class="chat-widget-window" id="chatWidgetWindow">
+    <div class="chat-widget-header">
+        <h4><i class="fa-solid fa-robot"></i> AI Assistant</h4>
+        <i class="fa-solid fa-xmark close-widget" onclick="toggleChatWidget()"></i>
+    </div>
+    <div class="chat-widget-body" id="chatWidgetBody">
+        <div class="chat-widget-msg bot">Hello! How can I help you with your pets or agricultural needs today?</div>
+    </div>
+    <div class="chat-widget-input">
+        <input type="text" id="chatWidgetInput" placeholder="Type a message..." onkeypress="handleWidgetEnter(event)">
+        <button onclick="sendWidgetMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+    window.toggleChatWidget = function() {
+        document.getElementById('chatWidgetWindow').classList.toggle('active');
+    }
+
+    window.handleWidgetEnter = function(e) {
+        if (e.key === 'Enter') sendWidgetMessage();
+    }
+
+    window.sendWidgetMessage = async function() {
+        const input = document.getElementById('chatWidgetInput');
+        const text = input.value.trim();
+        if (text === '') return;
+
+        const body = document.getElementById('chatWidgetBody');
+
+        // User message
+        const userMsg = document.createElement('div');
+        userMsg.className = 'chat-widget-msg user';
+        userMsg.innerText = text;
+        body.appendChild(userMsg);
+        input.value = '';
+        body.scrollTop = body.scrollHeight;
+
+        // Typing indicator
+        const typingMsg = document.createElement('div');
+        typingMsg.className = 'chat-widget-msg bot';
+        typingMsg.innerHTML = '<i class="fa-solid fa-ellipsis fa-fade"></i> Thinking...';
+        body.appendChild(typingMsg);
+        body.scrollTop = body.scrollHeight;
+
+        try {
+            const response = await fetch('http://localhost:3000/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            const data = await response.json();
+            
+            body.removeChild(typingMsg);
+            const botMsg = document.createElement('div');
+            botMsg.className = 'chat-widget-msg bot';
+            botMsg.innerHTML = (data.reply || "Sorry, I couldn't understand that.").replace(/\n/g, '<br>');
+            body.appendChild(botMsg);
+            body.scrollTop = body.scrollHeight;
+        } catch (error) {
+            body.removeChild(typingMsg);
+            const errMsg = document.createElement('div');
+            errMsg.className = 'chat-widget-msg bot';
+            errMsg.style.color = '#e53e3e';
+            errMsg.innerText = "Error: Could not connect to the AI service.";
+            body.appendChild(errMsg);
+            body.scrollTop = body.scrollHeight;
+        }
+    }
+</script>
+</body>
+</html>

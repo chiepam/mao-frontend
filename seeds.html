@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supplies Catalog - MAO CareHub</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="mao.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* Slight hover effect for the new cards */
+        .seed-catalog-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .seed-catalog-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="MAO CareHub_ Caring Community Badge.png" alt="Logo">
+            </div>
+            <ul class="nav-links">
+                <li><a href="home.html"><i class="fa-solid fa-house"></i> Home</a></li>
+                <li><a href="pets.html"><i class="fa-solid fa-paw"></i> Pets</a></li>
+                <li class="active"><a href="seeds.html"><i class="fa-solid fa-seedling"></i> Supplies</a></li>
+                <li><a href="requests.html"><i class="fa-solid fa-clipboard-list"></i> Services</a></li>
+                <li><a href="profile.html"><i class="fa-solid fa-user"></i> Profile</a></li>
+                <li><a href="support.html"><i class="fa-solid fa-headset"></i> Support</a></li>
+            </ul>
+            <a href="index.html" class="logout-btn" onclick="logout()">
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+            </a>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            
+            <!-- Topbar -->
+            <header class="topbar">
+                <h2 class="card-title" style="font-size: 1.5rem;">Supplies Catalog</h2>
+                <div class="topbar-right">
+                    <div style="position: relative;">
+                        <i class="fa-solid fa-bell notification-icon" onclick="toggleNotifications()" id="notificationBell" style="position: relative; cursor: pointer;">
+                            <span id="notificationDot" style="display: none; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: #e53e3e; border-radius: 50%; border: 1px solid white;"></span>
+                        </i>
+                        
+                        <div id="notificationDropdown" style="display: none; position: absolute; top: 40px; right: 0; width: 320px; background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.15); border: 1px solid var(--border-color); z-index: 1000; overflow: hidden;">
+                            <div style="padding: 15px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
+                                <span style="font-weight: 700; font-family: 'Outfit'; color: var(--text-dark);">Notifications</span>
+                                <span id="markAllReadBtn" onclick="markAllAsRead()" style="font-size: 0.75rem; color: var(--primary-accent); cursor: pointer; font-weight: 600;">Mark all read</span>
+                            </div>
+                            <div id="notificationList" style="max-height: 300px; overflow-y: auto;">
+                                <div style="padding: 20px; text-align: center; color: var(--text-muted); font-size: 0.85rem;">Loading...</div>
+                            </div>
+                        </div>
+                    </div>
+                    <a href="profile.html" class="user-profile-link">
+                        <span id="display-username">Resident</span>
+                        <div class="user-avatar"><i class="fa-solid fa-user"></i></div>
+                    </a>
+                </div>
+            </header>
+
+            <!-- Catalog Area -->
+            <div class="content-area">
+                <div class="info-banner banner-green" style="margin-bottom: 25px;">
+                    <i class="fa-solid fa-circle-info"></i>
+                    <span>Browse the available supplies below. To request items for pickup, please go to the <strong><a href="requests.html" style="color: inherit; text-decoration: underline;">Services</a></strong> tab.</span>
+                </div>
+
+                <!-- Container where dynamic categories will be injected -->
+                <div id="dynamicCatalog">
+                    <div style="text-align: center; padding: 50px; color: var(--text-muted);">
+                        <i class="fa-solid fa-spinner fa-spin" style="font-size: 2rem; margin-bottom: 15px;"></i>
+                        <p>Loading available supplies...</p>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Load mao.js for shared functions -->
+    <script src="mao.js"></script>
+
+    <!-- DYNAMIC INVENTORY SCRIPT -->
+    <script>
+        // Uses the existing supabaseClient from mao.js (no duplicate createClient)
+
+        // Icon mapping based on category
+        const categoryIcons = {
+            'Seeds': { icon: 'fa-seedling', color: '#38a169', bg: '#f0fff4' },
+            'Fertilizer': { icon: 'fa-flask', color: '#d69e2e', bg: '#fffff0' },
+            'Pesticide': { icon: 'fa-bug', color: '#e53e3e', bg: '#fff5f5' },
+            'Seedling': { icon: 'fa-tree', color: '#2b6cb0', bg: '#ebf8ff' },
+            'Fingerling': { icon: 'fa-fish', color: '#2b6cb0', bg: '#ebf8ff' },
+            'Other': { icon: 'fa-box', color: '#718096', bg: '#f8fafc' }
+        };
+
+        // Short descriptions for your items
+        const itemDescriptions = {
+            "Rice (RC 222)": "High-yielding, disease-resistant variety perfect for wet and dry seasons.",
+            "Corn (Pioneer)": "Premium hybrid corn seeds known for strong stalks and large ears.",
+            "Tomato (Hybrid)": "Vigorous hybrid tomatoes with excellent fruit setting and disease tolerance.",
+            "Eggplant": "Productive variety with long, glossy purple fruits ideal for local markets.",
+            "Okra": "Fast-growing, heat-tolerant seeds that yield tender, high-quality pods.",
+            "Pechay (Native)": "Easy-to-grow leafy greens rich in vitamins, perfect for home gardens.",
+            "Urea (46-0-0)": "High-nitrogen fertilizer ideal for boosting leafy vegetative growth.",
+            "Complete (14-14-14)": "Balanced N-P-K fertilizer perfect for general crop maintenance.",
+            "Ammonium Sulfate": "Fast-acting nitrogen source that also provides essential sulfur.",
+            "Organic Compost": "Nutrient-rich organic matter to improve soil structure and water retention.",
+            "Cypermethrin": "Broad-spectrum insecticide for effective pest control on various crops.",
+            "Mango Sapling (Carabao)": "Sweet, world-renowned mango variety grafted for early fruiting.",
+            "Cacao Seedling": "Premium cacao variety ideal for making local tablea and chocolates.",
+            "Coffee Seedling (Robusta)": "Hardy and high-yielding coffee seedling suited for lowland areas.",
+            "Calamansi Seedling": "Fruit-bearing citrus seedling perfect for refreshing juice and culinary use.",
+            "Banana Sucker (Lakatan)": "Sweet and highly marketable banana variety favored by locals.",
+            "Tilapia Fingerlings": "Fast-growing, disease-resistant fingerlings ideal for pond and cage culture.",
+            "Bangus Fingerlings": "Premium milkfish fingerlings for successful brackish water aquaculture."
+        };
+
+        async function loadCatalog() {
+            const catalogContainer = document.getElementById('dynamicCatalog');
+            
+            try {
+                const { data: inventory, error } = await supabaseClient
+                    .from('agricultural_inventory')
+                    .select('*')
+                    .order('item_name', { ascending: true });
+
+                if (error) throw error;
+
+                catalogContainer.innerHTML = '';
+
+                if (!inventory || inventory.length === 0) {
+                    catalogContainer.innerHTML = '<p style="text-align:center; color: var(--text-muted);">No supplies available at the moment.</p>';
+                    return;
+                }
+
+                // Group items by Category
+                const groupedItems = {};
+                inventory.forEach(item => {
+                    if (!groupedItems[item.category]) {
+                        groupedItems[item.category] = [];
+                    }
+                    groupedItems[item.category].push(item);
+                });
+
+                for (const [categoryName, items] of Object.entries(groupedItems)) {
+                    const style = categoryIcons[categoryName] || categoryIcons['Other'];
+
+                    const header = document.createElement('h3');
+                    header.style.cssText = `font-size: 1.2rem; color: var(--text-dark); margin-top: 35px; margin-bottom: 15px; display: flex; align-items: center; gap: 10px;`;
+                    header.innerHTML = `<i class="fa-solid ${style.icon}" style="color: ${style.color};"></i> ${categoryName}`;
+                    catalogContainer.appendChild(header);
+
+                    const grid = document.createElement('div');
+                    grid.className = 'seed-catalog-grid';
+
+                    items.forEach(item => {
+                        const baselineHalf = item.minimum_stock * 2;
+                        let badgeHtml = '';
+                        
+                        // --- STOCK STATUS LOGIC PRESERVED ---
+                        if (item.stock_quantity <= 0) {
+                            badgeHtml = '<span class="status-badge status-red" style="background-color: #fed7d7; color: #742a2a; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-circle-xmark"></i> No Stock</span>';
+                        } else if (item.stock_quantity < baselineHalf) {
+                            badgeHtml = '<span class="status-badge status-orange" style="background-color: #feebc8; color: #7b341e; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-triangle-exclamation"></i> Low Stock</span>';
+                        } else {
+                            badgeHtml = '<span class="status-badge status-green" style="background-color: #c6f6d5; color: #22543d; display:inline-flex; align-items:center; gap:5px;"><i class="fa-solid fa-box"></i> In Stock</span>';
+                        }
+                        // -------------------------------------
+
+                        // Get description or fallback
+                        const description = itemDescriptions[item.item_name] || `Available agricultural supply (${item.unit}).`;
+
+                        const card = document.createElement('div');
+                        card.className = 'seed-catalog-card';
+                        card.style.borderLeftColor = style.color;
+                        card.style.padding = '20px'; // Slightly tighter padding
+                        
+                        card.innerHTML = `
+                            <div style="display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px;">
+                                <div style="width: 40px; height: 40px; background: ${style.bg}; color: ${style.color}; border-radius: 10px; display: flex; justify-content: center; align-items: center; font-size: 1.2rem; flex-shrink: 0;">
+                                    <i class="fa-solid ${style.icon}"></i>
+                                </div>
+                                <div>
+                                    <h3 style="font-size: 1.1rem; margin: 0; line-height: 1.3;">${item.item_name}</h3>
+                                    <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">Unit: ${item.unit}</span>
+                                </div>
+                            </div>
+                            
+                            <p class="seed-desc" style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 20px; flex: 1;">
+                                ${description}
+                            </p>
+                            
+                            <div class="seed-meta" style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border-color); padding-top: 15px; margin-top: auto;">
+                                <div>${badgeHtml}</div>
+                                <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">
+                                    <i class="fa-solid fa-tag" style="color: var(--primary-accent);"></i> Subsidized
+                                </span>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    });
+
+                    catalogContainer.appendChild(grid);
+                }
+            } catch (err) {
+                console.error(err);
+                catalogContainer.innerHTML = `<p style="text-align:center; color: red;">Error loading supplies: ${err.message}</p>`;
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', loadCatalog);
+    </script>
+    <!-- FLOATING AI CHAT WIDGET -->
+<style>
+    .chat-widget-btn {
+        position: fixed; bottom: 30px; right: 30px; width: 60px; height: 60px;
+        background: var(--primary-accent, #4a90e2); color: white; border-radius: 50%;
+        display: flex; justify-content: center; align-items: center; font-size: 1.8rem;
+        cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); z-index: 9998;
+        transition: transform 0.2s;
+    }
+    .chat-widget-btn:hover { transform: scale(1.05); }
+    
+    .chat-widget-window {
+        position: fixed; bottom: 100px; right: 30px; width: 350px; height: 500px;
+        background: white; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        display: none; flex-direction: column; overflow: hidden; z-index: 9999;
+        border: 1px solid #e2e8f0;
+    }
+    .chat-widget-window.active { display: flex; }
+    .chat-widget-header {
+        background: var(--primary-dark, #122a15); color: white; padding: 15px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-widget-header h4 { margin: 0; font-family: 'Outfit', sans-serif; font-size: 1rem; }
+    .chat-widget-header i.close-widget { cursor: pointer; color: #a0aec0; }
+    
+    .chat-widget-body {
+        flex: 1; padding: 15px; overflow-y: auto; background: #f8fafc;
+        display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-widget-msg { padding: 10px 14px; border-radius: 12px; font-size: 0.85rem; max-width: 85%; line-height: 1.4; }
+    .chat-widget-msg.user { align-self: flex-end; background: var(--primary-accent, #4a90e2); color: white; border-bottom-right-radius: 2px; }
+    .chat-widget-msg.bot { align-self: flex-start; background: white; color: #1a202c; border: 1px solid #e2e8f0; border-bottom-left-radius: 2px; }
+    
+    .chat-widget-input {
+        padding: 10px; background: white; border-top: 1px solid #e2e8f0; display: flex; gap: 8px;
+    }
+    .chat-widget-input input {
+        flex: 1; padding: 10px; border: 1px solid #e2e8f0; border-radius: 20px; outline: none; font-family: inherit; font-size: 0.85rem;
+    }
+    .chat-widget-input button {
+        background: var(--primary-accent, #4a90e2); color: white; border: none; width: 38px; height: 38px;
+        border-radius: 50%; cursor: pointer; display: flex; justify-content: center; align-items: center;
+    }
+</style>
+
+<div class="chat-widget-btn" onclick="toggleChatWidget()">
+    <i class="fa-solid fa-robot"></i>
+</div>
+
+<div class="chat-widget-window" id="chatWidgetWindow">
+    <div class="chat-widget-header">
+        <h4><i class="fa-solid fa-robot"></i> AI Assistant</h4>
+        <i class="fa-solid fa-xmark close-widget" onclick="toggleChatWidget()"></i>
+    </div>
+    <div class="chat-widget-body" id="chatWidgetBody">
+        <div class="chat-widget-msg bot">Hello! How can I help you with your pets or agricultural needs today?</div>
+    </div>
+    <div class="chat-widget-input">
+        <input type="text" id="chatWidgetInput" placeholder="Type a message..." onkeypress="handleWidgetEnter(event)">
+        <button onclick="sendWidgetMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+</div>
+
+<script>
+    window.toggleChatWidget = function() {
+        document.getElementById('chatWidgetWindow').classList.toggle('active');
+    }
+
+    window.handleWidgetEnter = function(e) {
+        if (e.key === 'Enter') sendWidgetMessage();
+    }
+
+    window.sendWidgetMessage = async function() {
+        const input = document.getElementById('chatWidgetInput');
+        const text = input.value.trim();
+        if (text === '') return;
+
+        const body = document.getElementById('chatWidgetBody');
+
+        // User message
+        const userMsg = document.createElement('div');
+        userMsg.className = 'chat-widget-msg user';
+        userMsg.innerText = text;
+        body.appendChild(userMsg);
+        input.value = '';
+        body.scrollTop = body.scrollHeight;
+
+        // Typing indicator
+        const typingMsg = document.createElement('div');
+        typingMsg.className = 'chat-widget-msg bot';
+        typingMsg.innerHTML = '<i class="fa-solid fa-ellipsis fa-fade"></i> Thinking...';
+        body.appendChild(typingMsg);
+        body.scrollTop = body.scrollHeight;
+
+        try {
+            const response = await fetch('http://localhost:3000/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message: text })
+            });
+            const data = await response.json();
+            
+            body.removeChild(typingMsg);
+            const botMsg = document.createElement('div');
+            botMsg.className = 'chat-widget-msg bot';
+            botMsg.innerHTML = (data.reply || "Sorry, I couldn't understand that.").replace(/\n/g, '<br>');
+            body.appendChild(botMsg);
+            body.scrollTop = body.scrollHeight;
+        } catch (error) {
+            body.removeChild(typingMsg);
+            const errMsg = document.createElement('div');
+            errMsg.className = 'chat-widget-msg bot';
+            errMsg.style.color = '#e53e3e';
+            errMsg.innerText = "Error: Could not connect to the AI service.";
+            body.appendChild(errMsg);
+            body.scrollTop = body.scrollHeight;
+        }
+    }
+</script>
+</body>
+</html>
